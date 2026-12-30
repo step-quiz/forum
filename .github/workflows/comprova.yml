@@ -1,0 +1,22 @@
+# Les comprovacions ràpides, a cada canvi que no arriba amb un ZIP (els ZIP ja
+# les passen abans de publicar-se, a unzip-upload.yml).
+name: Comprova
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  comprova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node proves/comprova.mjs

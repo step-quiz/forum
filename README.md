@@ -1,1 +1,90 @@
-# forum
+# forum — Fòrum de problemes
+
+Private forum where maths teachers of one school publish problems and discuss them. One thread is one problem.
+Live at https://forum.step-quiz.net. Interface in Catalan.
+
+Status: **phase 1** (sign-in, problems, comments). The AI participant is phase 2 and is not here yet: [`TODO.md`](TODO.md).
+
+Static site, vanilla ES modules, no build, no dependencies to install: Cloudflare Pages publishes every commit of `main`.
+The server side is a Supabase project (Postgres + Auth + Data API + Realtime); there is no server code of ours.
+
+## Map
+
+| Path | What it is |
+|---|---|
+| `index.html` | The only page. Loads KaTeX and supabase-js (classic scripts, `defer`) and `js/app.js` (module) |
+| `js/config.js` | Project URL and publishable key. Both are public. The only file that ties the site to a project |
+| `js/versio.js` | `VERSIO`, an integer raised in every delivery |
+| `js/app.js` | Start-up, session, hash routes, top bar, notices, «new version» and «sign-ups are open» strips |
+| `js/dades.js` | Every call to Supabase. Turns every error into a sentence to show (`explica`). Realtime (`escolta`) |
+| `js/text.js` | Text format: `analitza()` is a pure parser, `posaText()` / `posaTitol()` make DOM nodes |
+| `js/dom.js` | `h()` (element builder), `camp()` (label + control + help), `creix()` (growing textarea) |
+| `js/temps.js`, `js/esborranys.js` | Relative dates; drafts in `localStorage` |
+| `js/vistes/*.js` | One module per screen. Each exports a function `(arrel, …, ctx)` that paints and may return a clean-up function |
+| `js/package.json` | Only `"type": "module"`, so that Node checks the syntax of the modules. Nothing to install |
+| `css/estil.css` | All styles. Colours are custom properties, with a dark set under `prefers-color-scheme` |
+| `sql/fase-1.sql` | The whole database of phase 1. Run once, in a new project, in the SQL Editor |
+| `correus/*.html` | Bodies of the two e-mails that Supabase Auth sends. They are pasted by hand in the dashboard |
+| `vendor/<name>-<version>/` | KaTeX, supabase-js (UMD) and fonts, self-hosted. The version is in the folder name because they are cached for a year |
+| `_headers` | Cloudflare Pages headers: cache rules and a strict Content-Security-Policy |
+| `proves/` | Tests: [`proves/README.md`](proves/README.md) |
+
+Routes (hash): `#` list · `#p/ID` problem · `#edita/ID` · `#nou` · `#paperera` · `#compte` · `#docents` (administrators) ·
+`#contrasenya/TOKENHASH` (link of the e-mails).
+
+## Behaviour
+
+- **Who gets in.** Only addresses registered beforehand by an administrator in the Supabase dashboard. Two doors to the same
+  account: Google, or e-mail and password. The first person registered is `admin`, the rest `docent`. The Google button
+  appears by itself when the provider is enabled in Supabase (read from `/auth/v1/settings`, public).
+- **Problems.** Title (formulas allowed), course, topic, statement, answer, solution. Author and administrators edit; everybody
+  reads and comments. Answer and solution are folded. Two people editing at once: the second save is refused and keeps its
+  text (`versio`). Nothing is deleted: the bin (`tret`) can be undone by the author or an administrator.
+- **Comments.** The author edits and removes their own; administrators remove any. A removed comment leaves an empty row
+  («Comentari tret») and can be restored by whoever removed it.
+- **Live.** Lists and open problems refresh by themselves, also after losing the connection or waking the computer. Where the network blocks
+  WebSockets, they look for news every 30 seconds.
+- **Text.** Paragraphs, `- ` and `1. ` lists, `**bold**`, `*italic*`, `` `code` ``, links, `$…$` and `$$…$$` (also `\(…\)`, `\[…\]`).
+  In formulas, a comma between two digits is decimal (`2,5`); with a space it is a list (`(2, 5)`). Extra macros: `\Q`, `\C`, `\mcd`, `\mcm`.
+- **Going back** from a problem returns to the same point of the list.
+- **Drafts.** Whatever is being written survives closing the tab. Signing out erases it, because staff-room computers are shared.
+
+## Database
+
+Tables: `persones` (profile of each `auth.users` row, made by trigger), `problemes`, `missatges` (comments; `es_ia` reserved for
+phase 2), `paperera` (text of removed comments, not reachable from the site). `problemes.comentaris` and `problemes.tocat` are
+maintained by trigger.
+
+Rights: `anon` has none. `authenticated` has column-level grants plus RLS that asks `soc_dins()` (registered and active) on every
+row, so stopping someone's access takes effect at once even with an open session. What needs more goes through
+`security definer` functions: `posa_nom`, `llista_docents`, `canvia_docent`, `treu_missatge`, `recupera_missatge`.
+
+## Supabase settings that the site relies on
+
+They live only in the dashboard. If something fails after months of working, compare with this table first.
+
+| Dashboard | Value | Why |
+|---|---|---|
+| Authentication → Sign In / Providers → *Allow new users to sign up* | **off** | Otherwise anybody can register and read everything. The site shows a red strip to administrators while it is on |
+| … → Google | Client ID and secret of a Google Cloud OAuth client; redirect `https://REF.supabase.co/auth/v1/callback` | Sign-in with Google |
+| Authentication → URL Configuration | Site URL `https://forum.step-quiz.net` (no final slash); redirect URL `https://forum.step-quiz.net/**` | Links of the e-mails; return from Google |
+| Authentication → Emails → SMTP Settings | Custom SMTP | The built-in sender only writes to members of the Supabase organisation, a few messages per hour. Templates cannot be edited on the free plan without custom SMTP |
+| Authentication → Emails → *Invite user* | `correus/invitacio.html`, subject «Ja pots entrar al fòrum de problemes» | Registering someone |
+| Authentication → Emails → *Reset password* | `correus/contrasenya.html`, subject «La teva contrasenya del fòrum de problemes» | «És el primer cop o he oblidat la contrasenya» |
+
+Register a teacher: Authentication → Users → *Add user* → *Send invitation*. (Or *Create new user* with *Auto confirm user?* ticked:
+no e-mail is sent and the person uses «És el primer cop…».)
+
+The free plan pauses a project after a week with little activity. It is resumed from the dashboard («Resume project»), with nothing lost,
+for up to one year.
+
+## Tests
+
+`node proves/comprova.mjs` (syntax, broken links between files, secrets, text parser; no installation) and
+`proves/e2e/banc.sh` (real browsers against a local copy of Supabase's own Auth server and Data API).
+What is **not** covered by any test: a real Supabase project, real Google sign-in, the real Realtime server, real e-mail delivery.
+
+## Deliver
+
+As in every Step Quiz site: a ZIP uploaded to `_uploads/`. `unzip-upload.yml` runs `proves/comprova.mjs` before committing, and a
+failure publishes nothing. If the delivery includes SQL, the order is: SQL first, pages after.
