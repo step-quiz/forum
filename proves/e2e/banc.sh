@@ -9,10 +9,10 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd); ARREL=$(cd "$AQUI/../.." && pwd)
 export BANC=${BANC:-/tmp/forum-banc} PGHOST=${BANC:-/tmp/forum-banc}/pg PGPORT=5544 DB=forum
 export SECRET=super-secret-jwt-token-with-at-least-32-characters-long
-AUTH=v2.201.0 REST=v14.5 DENO=v2.1.4 BIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1)
+AUTH=v2.201.0 REST=v14.5 DENO=v2.1.4 STORAGE=v1.112.54 BIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1)
 mkdir -p "$BANC/pg"; cd "$BANC"
 
-atura() { for p in porta gotrue postgrest deno; do [ -f $p.pid ] && kill "$(cat $p.pid)" 2>/dev/null; rm -f $p.pid; done; return 0; }
+atura() { for p in porta gotrue postgrest deno storage; do [ -f $p.pid ] && kill "$(cat $p.pid)" 2>/dev/null || true; rm -f $p.pid; done; return 0; }
 com_postgres() { if [ "$(id -u)" = 0 ]; then su postgres -c "$1"; else bash -c "$1"; fi; }
 espera() { for _ in $(seq 60); do curl -sf -o /dev/null "$1" && return 0; sleep .25; done; echo "No respon: $1"; return 1; }
 atura
@@ -22,6 +22,14 @@ if [ "${1:-}" = atura ]; then com_postgres "$BIN/pg_ctl -D $BANC/pg/dades -m fas
 [ -x gotrue/auth ] || { mkdir -p gotrue; curl -fsSL "https://github.com/supabase/auth/releases/download/$AUTH/auth-$AUTH-x86.tar.gz" | tar xz -C gotrue; }
 [ -x postgrest ] || curl -fsSL "https://github.com/PostgREST/postgrest/releases/download/$REST/postgrest-$REST-linux-static-x86-64.tar.xz" | tar xJ
 [ -x deno ] || { curl -fsSL -o deno.zip "https://github.com/denoland/deno/releases/download/$DENO/deno-x86_64-unknown-linux-gnu.zip"; unzip -qo deno.zip; rm deno.zip; }
+# Storage no té cap programa fet: se'n baixa el codi. Demana Node 26 i npm 12, que surten d'npm; de les capçaleres per compilar fs-xattr en val qualsevol Node
+[ -d n26 ] || { mkdir n26; echo '{"private":true}' > n26/package.json; (cd n26 && npm install --silent node@26 npm@12); }
+N26="$BANC/n26/node_modules/node/bin:$BANC/n26/node_modules/.bin:$PATH"
+[ -f storage/node_modules/fs-xattr/build/Release/xattr.node ] || {
+  [ -d storage ] || git clone -q --depth 1 -b $STORAGE https://github.com/supabase/storage
+  CAP=$(node -p 'require("path").resolve(process.execPath,"../..")')
+  (cd storage && PATH=$N26 npm ci --ignore-scripts --no-audit --no-fund --silent && cd node_modules/fs-xattr && PATH=$N26 node "$BANC/n26/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js" rebuild --nodedir="$CAP" > "$BANC/xattr.log" 2>&1)
+}
 [ -d node_modules/ws ] || { echo '{"private":true}' > package.json; npm install --silent ws pg; }
 
 # ---------- Base de dades ----------
@@ -37,11 +45,14 @@ do \$\$ begin
   create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
   create role supabase_auth_admin login createrole; create role postgres login createdb createrole replication bypassrls;
 exception when duplicate_object then null; end \$\$;
+do \$\$ begin create role supabase_storage_admin login createrole noinherit; exception when duplicate_object then null; end \$\$;
+grant anon, authenticated, service_role to supabase_storage_admin; grant supabase_storage_admin to postgres;
 SQL
 # Com és un projecte acabat de crear, abans d'executar-hi res: «postgres» no és superusuari
 $S -d $DB <<SQL
 grant create, connect on database $DB to supabase_auth_admin, postgres;
 create schema auth authorization supabase_auth_admin; alter role supabase_auth_admin in database $DB set search_path = 'auth';
+create schema storage authorization supabase_storage_admin; grant create on database $DB to supabase_storage_admin; alter role supabase_storage_admin in database $DB set search_path = 'storage';
 grant usage, create on schema public to postgres; grant usage on schema public to anon, authenticated, service_role;
 create publication supabase_realtime; alter publication supabase_realtime owner to postgres;
 alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
@@ -64,6 +75,16 @@ export GOTRUE_API_HOST=127.0.0.1 PORT=9999 API_EXTERNAL_URL=http://localhost:808
 gotrue/auth migrate > gotrue-migra.log 2>&1 || { tail -5 gotrue-migra.log; exit 1; }
 $S -d $DB -c "grant usage on schema auth to postgres, anon, authenticated, service_role; grant all on all tables in schema auth to postgres; grant execute on all functions in schema auth to postgres, anon, authenticated, service_role"
 
+# ---------- Storage, amb els fitxers en una carpeta. En engegar-se, crea les seves taules ----------
+firma() { node -e 'const c=require("crypto"),b=(x)=>Buffer.from(x).toString("base64url"),s=b(`{"alg":"HS256","typ":"JWT"}`)+"."+b(`{"role":"${process.argv[1]}","exp":4000000000}`);console.log(s+"."+c.createHmac("sha256",process.env.SECRET).update(s).digest("base64url"))' "$1"; }
+SERVEI=$(firma service_role); rm -rf fitxers; mkdir fitxers
+(cd storage && PATH=$N26 SERVER_HOST=127.0.0.1 SERVER_PORT=5100 SERVER_ADMIN_PORT=5101 AUTH_JWT_SECRET=$SECRET AUTH_JWT_ALGORITHM=HS256 ANON_KEY=$(firma anon) SERVICE_KEY=$SERVEI \
+  DATABASE_URL="postgres://supabase_storage_admin@127.0.0.1:$PGPORT/$DB" DB_INSTALL_ROLES=false DB_SUPER_USER=postgres STORAGE_BACKEND=file STORAGE_FILE_BACKEND_PATH="$BANC/fitxers" FILE_STORAGE_BACKEND_PATH="$BANC/fitxers" \
+  STORAGE_S3_BUCKET=forum STORAGE_S3_REGION=local TENANT_ID=forum IMAGE_TRANSFORMATION_ENABLED=false PG_QUEUE_ENABLE=false S3_PROTOCOL_ENABLED=false \
+  exec nohup node --import tsx src/start/server.ts > "$BANC/storage.log" 2>&1) & echo $! > storage.pid
+espera http://127.0.0.1:5100/status || { tail -5 storage.log; exit 1; }
+$S -d $DB -c "grant usage on schema storage to postgres, anon, authenticated, service_role; grant all on all tables in schema storage to postgres"
+
 [ -n "${ABANS_SQL:-}" ] && $S -d $DB -c "$ABANS_SQL"
 for f in "$ARREL"/sql/fase-${FASES:-*}.sql; do psql -X -v ON_ERROR_STOP=1 -q -U postgres -d $DB -f "$f"; done      # FASES=1 imita la web nova amb la base de dades vella
 
@@ -73,7 +94,7 @@ nohup gotrue/auth serve > gotrue.log 2>&1 & echo $! > gotrue.pid
 printf 'db-uri = "postgres://authenticator@localhost:%s/%s"\ndb-schemas = "public"\ndb-anon-role = "anon"\ndb-max-rows = 1000\njwt-secret = "%s"\nserver-port = 3000\nserver-host = "127.0.0.1"\n' $PGPORT $DB $SECRET > postgrest.conf
 nohup ./postgrest postgrest.conf > postgrest.log 2>&1 & echo $! > postgrest.pid
 export CLAU_MARYAM=clau-de-prova-de-la-maryam-0123456789abcdef
-SUPABASE_URL=http://localhost:8080 SUPABASE_SERVICE_ROLE_KEY=$(node -e 'const c=require("crypto"),b=(x)=>Buffer.from(x).toString("base64url"),s=b(`{"alg":"HS256","typ":"JWT"}`)+"."+b(`{"role":"service_role","exp":4000000000}`);console.log(s+"."+c.createHmac("sha256",process.env.SECRET).update(s).digest("base64url"))') \
+SUPABASE_URL=http://localhost:8080 SUPABASE_SERVICE_ROLE_KEY=$SERVEI \
   nohup ./deno run --no-lock --allow-net --allow-env "$ARREL/supabase/functions/maryam/index.ts" > deno.log 2>&1 & echo $! > deno.pid
 for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8000/ && break; sleep .25; done
 espera http://localhost:8080/ && espera http://127.0.0.1:9999/health && espera http://127.0.0.1:3000/

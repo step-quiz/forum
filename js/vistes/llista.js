@@ -3,10 +3,12 @@ import { h, buida, camp } from '../dom.js';
 import { posaText, posaTitol, senseFormules } from '../text.js';
 import { quan, sencera } from '../temps.js';
 import * as dades from '../dades.js';
+import { MARCA } from '../imatges.js';
 
 const pla = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const filtres = { text: '', curs: '', tema: '', nous: false };            // es conserven en anar i tornar d'un problema
 const TANDA = 25;
+export let ordre = [];                                                       // el que es veu a la llista, per anar d'un problema al següent
 
 export async function llista(arrel, ctx, paperera) {
   let [tots, visites] = await Promise.all([dades.llistaProblemes(paperera), paperera ? null : dades.visites()]), quants = TANDA;
@@ -28,13 +30,15 @@ export async function llista(arrel, ctx, paperera) {
 
   function fila(p) {
     const enunciat = h('div', { class: 'tast' });
-    posaText(enunciat, p.enunciat.length > 900 ? retalla(p.enunciat) : p.enunciat);
+    const text = p.enunciat.replace(MARCA, '');
+    posaText(enunciat, text.length > 900 ? retalla(text) : text);
     const mogut = p.tocat !== p.creat;
     const meu = p.autor_id === ctx.jo.id || ctx.jo.rol === 'admin';
     return h('li', {},
       h('h2', {}, posaTitol(h('a', { href: '#p/' + p.id }), p.titol)), enunciat,
       h('p', { class: 'dades' }, novetat(p) && h('span', { class: 'nou' }, novetat(p)),
-        h('span', {}, [p.curs, p.tema].filter(Boolean).join(', ') || 'Sense curs'),
+        p.curs && h('span', { class: 'etiqueta curs' }, p.curs), p.tema && h('span', { class: 'etiqueta tema' }, p.tema),
+        text !== p.enunciat && h('span', {}, 'Amb imatge'),
         h('span', {}, ctx.nom(p.autor_id)),
         h('span', { title: sencera(p.tocat) }, `${mogut ? 'darrer moviment' : 'publicat'} ${quan(p.tocat)}`),
         h('span', { class: p.comentaris ? 'n' : '' }, p.comentaris === 1 ? '1 comentari' : p.comentaris ? `${p.comentaris} comentaris` : 'Sense comentaris')),
@@ -60,6 +64,7 @@ export async function llista(arrel, ctx, paperera) {
     casella.hidden = !nous && !filtres.nous;
     const surten = tots.filter((p) => (!filtres.nous || novetat(p)) && (!filtres.curs || p.curs === filtres.curs) && (!filtres.tema || p.tema === filtres.tema)
       && cerca.every((t) => pla(`${p.titol} ${p.tema} ${p.curs} ${p.enunciat} ${ctx.nom(p.autor_id)}`).includes(t)));
+    ordre = surten.map((p) => p.id);
     const noves = surten.slice(0, quants).map(feta);
     if (noves.length !== files.children.length || noves.some((li, i) => li !== files.children[i])) buida(files, noves);
     const filtra = filtres.text || filtres.curs || filtres.tema || filtres.nous;

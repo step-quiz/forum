@@ -28,11 +28,12 @@ let comptador = 0;
 export const nouId = (arrel) => `${arrel}-${++comptador}`;
 
 // Un camp amb la seva etiqueta. `ajuda` hi queda lligada perquè la llegeixin els lectors de pantalla
-export function camp(etiqueta, control, ajuda) {
+export function camp(etiqueta, control, ...sota) {
+  const ajuda = sota.find((x) => typeof x === 'string');
   if (!control.id) control.id = nouId('camp');
   const peu = ajuda ? h('p', { class: 'ajuda', id: control.id + '-ajuda' }, ajuda) : null;
   if (peu) control.setAttribute('aria-describedby', peu.id);
-  return h('div', { class: 'camp' }, h('label', { for: control.id }, etiqueta), control, peu);
+  return h('div', { class: 'camp' }, h('label', { for: control.id }, etiqueta), control, sota.filter((x) => x instanceof Node), peu);
 }
 
 // L'àrea de text creix amb el que s'hi escriu

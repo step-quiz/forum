@@ -3,7 +3,8 @@
 // Les expressions regulars no miren enrere, (?<!…): el Safari dels iPad i iPhone vells no obriria la pàgina.
 
 const FORMULES = /\\\$|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$((?:\\[\s\S]|[^$\\\s])(?:(?:\\[\s\S]|[^$\\])*?(?:\\[\s\S]|[^$\\\s]))?)\$(?!\d)|`([^`\n]+)`/g;
-const DINS = /\uE000(\d+)\uE001|\*\*(\S(?:[^\n]*?\S)?)\*\*|(^|[^\w*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?![\w*])|(https?:\/\/[^\s<>"«»\uE000]+)/g;
+const DINS = /\uE000(\d+)\uE001|\*\*(\S(?:[^\n]*?\S)?)\*\*|(^|[^\w*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?![\w*])|(https?:\/\/[^\s<>"«»\uE000]+)|\[imatge:([a-z2-7]{12})(?: (petita|gran))?\]/g;
+const FIGURA = /^\s*(?:\[imatge:[a-z2-7]{12}(?: (?:petita|gran))?\]\s*)+$/;                     // una línia que només té imatges
 
 export function analitza(text, titol = false) {
   const peces = [];
@@ -26,6 +27,7 @@ export function analitza(text, titol = false) {
       if (m[1] !== undefined) nodes.push(peces[m[1]]);
       else if (m[2] !== undefined) nodes.push({ t: 'negreta', fills: linia(m[2]) });
       else if (m[4] !== undefined) nodes.push({ t: 'cursiva', fills: linia(m[4]) });
+      else if (m[6] !== undefined) nodes.push({ t: 'imatge', v: m[6], mida: m[7] || '' });
       else {
         const url = m[5].replace(/[.,;:!?)\]]+$/, '');                      // la puntuació del final no és de l'adreça
         nodes.push({ t: 'enllac', v: url }); i -= m[5].length - url.length;
@@ -48,6 +50,7 @@ export function analitza(text, titol = false) {
     let actual = null;
     for (const l of tros.split('\n')) {
       if (!l.trim()) continue;
+      if (FIGURA.test(l)) { blocs.push({ t: 'figura', linies: [linia(l.trim())] }); actual = null; continue; }
       const punt = l.match(/^\s*[-•]\s+(.*)$/), num = l.match(/^\s*(\d{1,3})[.)]\s+(.*)$/);
       const tipus = punt ? 'llista' : num ? 'numerada' : 'paragraf';
       if (!actual || actual.t !== tipus) blocs.push(actual = tipus === 'paragraf' ? { t: tipus, linies: [] } : { t: tipus, items: [], inici: num ? Number(num[1]) : 1 });
@@ -63,8 +66,20 @@ const OPCIONS = { throwOnError: false, strict: 'ignore', trust: false, maxSize: 
 // «2,5» és un nombre decimal i no hi va cap espai; en una llista, «(2, 5)», la coma es deixa com és
 export const perKatex = (v) => v.replace(/(\d),(?=\d)/g, '$1{,}');
 
+// Qui sap baixar les imatges ho diu app.js: aquest fitxer no depèn de cap servidor
+let baixa = null;
+export const usaImatges = (f) => { baixa = f; };
+function imatge(n) {
+  const a = document.createElement('a'), img = document.createElement('img'); a.className = `imatge ${n.mida}`.trim(); a.target = '_blank'; a.rel = 'noopener'; img.alt = 'Imatge';
+  const posa = (u) => { img.src = a.href = u; }, r = baixa?.(n.v);
+  if (typeof r === 'string') posa(r);
+  else { a.classList.add('ve'); Promise.resolve(r).then((u) => { if (u) posa(u); a.classList.remove('ve'); }, () => { a.replaceWith('[No s\'ha pogut obrir la imatge]'); }); }
+  a.append(img); return a;
+}
+
 function node(n, titol) {
   if (n.t === 'text') return document.createTextNode(n.v);
+  if (n.t === 'imatge') return titol ? document.createTextNode('') : imatge(n);
   if (n.t === 'formula') {
     const s = document.createElement('span'); s.className = n.gran ? 'formula gran' : 'formula';
     try { window.katex.render(titol ? `\\boldsymbol{${perKatex(n.v)}}` : perKatex(n.v), s, { ...OPCIONS, displayMode: n.gran }); } catch { s.textContent = n.v; }
@@ -81,15 +96,13 @@ function node(n, titol) {
   return e;
 }
 
-// Una fórmula més ampla que el paràgraf passa a tenir una línia per a ella sola, i es pot desplaçar.
-// De passada, marca els textos que no hi caben sencers (els de la llista), per esvair-ne el final
+// Una fórmula més ampla que el paràgraf passa a tenir una línia per a ella sola, i es pot desplaçar
 function encabeix(desti) {
   for (const f of desti.querySelectorAll('.formula:not(.gran)')) {
     f.classList.remove('ampla');
     const lloc = (f.closest('p, li, h1, h2, th, td') || desti).clientWidth;
     if ([...f.querySelectorAll('.base')].some((b) => b.offsetWidth > lloc)) f.classList.add('ampla');
   }
-  desti.classList.toggle('tallat', desti.scrollHeight > desti.clientHeight + 4);
 }
 const vigilant = typeof ResizeObserver === 'undefined' ? null
   : new ResizeObserver((canvis) => requestAnimationFrame(() => { for (const c of canvis) encabeix(c.target); }));
@@ -99,8 +112,8 @@ export const senseFormules = (text) => String(text).replace(/\$/g, '');       //
 
 export function posaText(desti, text) {
   const blocs = analitza(text).map((b) => {
-    if (b.t === 'paragraf') {
-      const p = document.createElement('p');
+    if (b.t === 'paragraf' || b.t === 'figura') {
+      const p = document.createElement('p'); if (b.t === 'figura') p.className = 'figura';
       b.linies.forEach((l, i) => { if (i) p.append(document.createElement('br')); p.append(...l.map((n) => node(n))); });
       return p;
     }

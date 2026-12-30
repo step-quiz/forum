@@ -3,6 +3,7 @@ import { h, buida } from './dom.js';
 import * as dades from './dades.js';
 import { VERSIO } from './versio.js';
 import { esborraTots } from './esborranys.js';
+import { usaImatges } from './text.js';
 import { entrada, contrasenyaNova } from './vistes/entrada.js';
 import { llista } from './vistes/llista.js';
 import { problema } from './vistes/problema.js';
@@ -12,6 +13,7 @@ import { docents } from './vistes/docents.js';
 
 const arrel = document.getElementById('contingut'), barra = document.getElementById('barra'), avisos = document.getElementById('avisos');
 const ctx = { jo: null, persones: new Map(), avisa, ves, carregaPersones, surt, nom: (id) => ctx.persones.get(id)?.nom || 'Algú que ja no és al fòrum' };
+usaImatges(dades.imatge);
 let sessio = null, recupera = false, sortint = false, desfes = null, torn = 0, mostrat = false;
 const portes = dades.configurat ? dades.portes().catch(() => null) : null;      // si no respon, s'ensenyen totes les entrades
 

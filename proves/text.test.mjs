@@ -58,9 +58,16 @@ test('un títol és una sola línia, sense llistes', () => {
 test('només es previsualitza el que es veurà diferent', () => {
   assert.equal(teFormat('Bona idea.\nSí'), false); assert.equal(teFormat('Si $x$'), true); assert.equal(teFormat('- a'), true);
 });
+test('imatges', () => {
+  const I = '[imatge:abcdefghijk2]', im = (n) => [n.t, n.v, n.mida].join(' ').trim(), b = analitza(`Mira:\n${I}\nQuè val $x$?`);
+  assert.deepEqual(b.map((x) => x.t), ['paragraf', 'figura', 'paragraf']); assert.equal(im(b[1].linies[0][0]), 'imatge abcdefghijk2');
+  assert.deepEqual(analitza('[imatge:abcdefghijk2 petita] [imatge:abcdefghijk3 gran]')[0].linies[0].filter((n) => n.t === 'imatge').map(im), ['imatge abcdefghijk2 petita', 'imatge abcdefghijk3 gran']);
+  assert.equal(analitza(`- ${I} al costat`)[0].t, 'llista'); assert.equal(teFormat(I), true);
+  for (const dolenta of ['[imatge:abc]', '[imatge:abcdefghijk2 enorme]', '[imatge:../../secret]', '[imatge:ABCDEFGHIJK2]']) assert.equal(teFormat(dolenta), false, dolenta);
+});
 test('un text molt llarg i ple de signes no encalla la pàgina', () => {
   const t0 = performance.now();
-  for (const s of ['$', '*', '**', '$a ', '`', '\\(', '[', '- ', '\n', '(', 'a$', '\\']) analitza(s.repeat(8000 / s.length));
+  for (const s of ['$', '*', '**', '$a ', '`', '\\(', '[', '- ', '\n', '(', 'a$', '\\', '[imatge:', '[imatge:abcdefghijk2]', '[imatge:abcdefghijk2] x']) analitza(s.repeat(8000 / s.length));
   assert.ok(performance.now() - t0 < 1500, `${performance.now() - t0} ms`);
 });
 test('les dates es diuen com les diria una persona', () => {

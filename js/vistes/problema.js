@@ -4,9 +4,13 @@ import { posaText, posaTitol, senseFormules, teFormat } from '../text.js';
 import { quan, sencera } from '../temps.js';
 import * as dades from '../dades.js';
 import * as esborranys from '../esborranys.js';
+import { ambImatges, acabades } from '../imatges.js';
+import { ordre } from './llista.js';
 
 export async function problema(arrel, id, ctx) {
-  let [p, ll, ia] = await Promise.all([dades.problema(id), dades.comentaris(id), dades.estatIa()]);
+  let [p, ll, ia, visites, tots] = await Promise.all([dades.problema(id), dades.comentaris(id), dades.estatIa(), dades.visites(), ordre.includes(id) ? null : dades.llistaProblemes()]);
+  // «Nou»: el que han escrit els altres d'ençà que vaig obrir el problema per darrer cop. Es mira en entrar-hi, i no canvia mentre es llegeix
+  const vist = visites?.has(id) ? Date.parse(visites.get(id)) : 0, nouPerAMi = (m) => !!visites && m.autor_id !== ctx.jo.id && Date.parse(m.creat) > vist;
   if (!p) {
     buida(arrel, h('h1', { tabindex: '-1' }, 'Aquest problema no existeix'), h('p', {}, h('a', { href: '#' }, 'Torna als problemes')));
     return null;
@@ -14,24 +18,26 @@ export async function problema(arrel, id, ctx) {
   const admin = ctx.jo.rol === 'admin';
 
   // ---------- La fitxa ----------
-  const titol = h('h1', { tabindex: '-1' }), enunciat = h('div', { class: 'enunciat' }), plecs = h('div', { class: 'plecs' });
-  const fitxa = h('aside', { class: 'fitxa', 'aria-label': 'Dades del problema' }), avisTret = h('p', { class: 'missatge mal' });
-  const plec = (nom, text) => { const d = h('details', {}, h('summary', {}, nom), h('div', { class: 'enunciat' })); posaText(d.lastChild, text); return d; };
+  const titol = h('h1', { tabindex: '-1' }), enunciat = h('div', { class: 'enunciat' }), plecs = h('div', {});
+  const etiquetes = h('p', { class: 'etiquetes' }), mostres = h('p', { class: 'mostres' }), peu = h('p', { class: 'accions peu-fitxa' }), avisTret = h('p', { class: 'missatge mal' });
+  // La resposta i la resolució no es veuen fins que cadascú les demana
+  const oberts = new Set();
+  function plec(nom, quin, text) {
+    if (!text) return;
+    const d = h('div', { class: 'plec', id: quin, hidden: !oberts.has(quin) }, h('h2', {}, nom), h('div', { class: 'enunciat' })); posaText(d.lastChild, text); plecs.append(d);
+    const c = h('input', { type: 'checkbox', checked: oberts.has(quin), 'aria-controls': quin, onchange: () => { d.hidden = !c.checked; if (c.checked) oberts.add(quin); else oberts.delete(quin); } });
+    mostres.append(h('label', { class: 'casella' }, c, `Mostra la ${nom.toLowerCase()}`));
+  }
 
   function pintaFitxa() {
     posaTitol(titol, p.titol); document.title = `${senseFormules(p.titol)} · Fòrum de problemes`;
     posaText(enunciat, p.enunciat);
-    const oberts = [...plecs.querySelectorAll('details')].map((d) => d.open);
-    buida(plecs, p.resposta && plec('Resposta', p.resposta), p.resolucio && plec('Resolució', p.resolucio));
-    [...plecs.querySelectorAll('details')].forEach((d, i) => { d.open = !!oberts[i]; });
-    const dada = (nom, valor, titol_) => valor && [h('dt', {}, nom), h('dd', { title: titol_ }, valor)];
+    plecs.replaceChildren(); mostres.replaceChildren(); plec('Resposta', 'resposta', p.resposta); plec('Resolució', 'resolucio', p.resolucio);
+    buida(etiquetes, p.curs && h('span', { class: 'etiqueta curs' }, p.curs), p.tema && h('span', { class: 'etiqueta tema' }, p.tema),
+      h('span', { class: 'text' }, ctx.nom(p.autor_id), ', ', h('span', { title: sencera(p.creat) }, quan(p.creat)), p.editat && h('span', { title: sencera(p.editat) }, `, editat ${quan(p.editat)}`)));
     const meu = p.autor_id === ctx.jo.id || admin;
-    buida(fitxa,
-      h('dl', {}, dada('Curs', p.curs), dada('Tema', p.tema), dada('Autoria', ctx.nom(p.autor_id)),
-        dada('Publicat', quan(p.creat), sencera(p.creat)), dada('Editat', p.editat && quan(p.editat), p.editat && sencera(p.editat))),
-      meu && !p.tret && h('p', { class: 'accions' }, h('a', { class: 'boto secundari', href: '#edita/' + id }, 'Edita'),
-        h('button', { type: 'button', class: 'enllac', onclick: () => paperera(true) }, 'Posa a la paperera')),
-      meu && p.tret && h('p', { class: 'accions' }, h('button', { type: 'button', class: 'secundari', onclick: () => paperera(false) }, 'Recupera de la paperera')));
+    buida(peu, meu && !p.tret && [h('a', { class: 'boto secundari', href: '#edita/' + id }, 'Edita'), h('button', { type: 'button', class: 'enllac', onclick: () => paperera(true) }, 'Posa a la paperera')],
+      meu && p.tret && h('button', { type: 'button', class: 'secundari', onclick: () => paperera(false) }, 'Recupera de la paperera'));
     avisTret.textContent = p.tret ? 'Aquest problema és a la paperera: no surt a la llista i no s\'hi pot comentar.' : '';
     forma.hidden = !!p.tret;
   }
@@ -47,14 +53,14 @@ export async function problema(arrel, id, ctx) {
   let editant = null;
 
   function fila(m) {
-    const li = h('li', { id: 'c' + m.id }), cos = h('div', { class: 'cos' });
+    const li = h('li', { id: 'c' + m.id, class: m.es_ia && !m.tret ? 'd-ia' : null }), cos = h('div', { class: 'cos' });
     const meu = m.autor_id === ctx.jo.id;
     if (m.tret) { buida(li, h('p', { class: 'tret' }, 'Comentari tret')); return li; }
     posaText(cos, m.text);
     const accions = h('span', { class: 'accions' },
       meu && h('button', { type: 'button', class: 'enllac', 'aria-label': 'Edita el teu comentari', onclick: () => edita(m, li) }, 'Edita'),
       (meu || admin) && h('button', { type: 'button', class: 'enllac', 'aria-label': `Treu el comentari de ${nomDe(m)}`, onclick: () => treu(m) }, 'Treu'));
-    buida(li, h('p', { class: 'qui' }, h('strong', {}, nomDe(m)), m.es_ia && h('span', { class: 'ia' }, 'IA'),
+    buida(li, h('p', { class: 'qui' }, h('strong', {}, nomDe(m)), m.es_ia && h('span', { class: 'ia' }, 'IA'), nouPerAMi(m) && h('span', { class: 'nou-c' }, 'Nou'),
       h('time', { datetime: m.creat, title: sencera(m.creat) }, quan(m.creat)), m.editat && h('span', { title: sencera(m.editat) }, 'editat'), accions), cos);
     return li;
   }
@@ -81,9 +87,9 @@ export async function problema(arrel, id, ctx) {
     const area = h('textarea', { maxlength: '4000', rows: '3', 'aria-label': 'El teu comentari', value: m.text });
     const tanca = () => { editant = null; files.get(m.id).marca = ''; posaAlDia().then(() => files.get(m.id)?.li.querySelector('button')?.focus()); };
     const f = h('form', { class: 'escriu', onsubmit: async (e) => {
-      e.preventDefault(); if (!area.value.trim()) return area.focus();
+      e.preventDefault(); await acabades(); if (!area.value.trim()) return area.focus();
       try { if (area.value.trim() !== m.text) await dades.editaComentari(m.id, area.value); tanca(); } catch (err) { ctx.avisa(err.message, { mal: true }); }
-    } }, area, h('p', { class: 'accions' }, h('button', { type: 'submit', class: 'principal' }, 'Desa'), h('button', { type: 'button', class: 'secundari', onclick: tanca }, 'Cancel·la')));
+    } }, area, ambImatges(area, ctx), h('p', { class: 'accions' }, h('button', { type: 'submit', class: 'principal' }, 'Desa'), h('button', { type: 'button', class: 'secundari', onclick: tanca }, 'Cancel·la')));
     editant = m.id; li.querySelector('.cos').replaceWith(f); li.querySelector('.qui .accions').remove(); creix(area); tecles(area, f, () => { if (area.value === m.text) tanca(); }); area.focus();
   }
   async function treu(m) {
@@ -106,14 +112,14 @@ export async function problema(arrel, id, ctx) {
   const envia = h('button', { type: 'submit', class: 'principal' }, 'Envia');
   const forma = h('form', { class: 'escriu', onsubmit: async (e) => {
     e.preventDefault(); if (envia.disabled) return;
-    if (!area.value.trim()) return area.focus();
-    envia.disabled = true;
+    envia.disabled = true; await acabades();
+    if (!area.value.trim()) { envia.disabled = false; return area.focus(); }
     try {
       await dades.comenta(id, ctx.jo.id, area.value);
       area.value = ''; esborranys.desa(nomEsborrany, null); escrit(); area.style.height = ''; await posaAlDia(); area.focus();
     } catch (err) { ctx.avisa(err.message, { mal: true }); }
     envia.disabled = false;
-  } }, h('label', { for: 'comentari' }, 'El teu comentari'), area, previa,
+  } }, h('label', { for: 'comentari' }, 'El teu comentari'), area, ambImatges(area, ctx), previa,
     h('p', { class: 'accions' }, envia, h('span', { class: 'ajuda' }, 'Les fórmules van entre dòlars: $x^2+1$')),
     ia?.encesa && h('p', { class: 'ajuda' }, 'Cada nit, la Maryam, que és una IA, mira els problemes que tenen alguna cosa nova. Si vols que et contesti, escriu @Maryam. Es pot equivocar.'));
   const escrit = () => { const f = teFormat(area.value); previa.hidden = !f; if (f) posaText(previa.lastChild, area.value); };
@@ -129,8 +135,11 @@ export async function problema(arrel, id, ctx) {
     p = nou; ll = comentaris; if (canvia) pintaFitxa(); pintaComentaris();
     if (!document.hidden) dades.heVist(id);                                  // el que arriba mentre s'està mirant ja no és cap novetat
   }
-  buida(arrel, h('p', { class: 'torna' }, h('a', { href: '#' }, 'Tots els problemes')),
-    h('div', { class: 'dues' }, h('article', {}, titol, avisTret, enunciat, plecs), fitxa,
+  // Els veïns són els de la llista tal com s'havia deixat, amb la cerca i els filtres
+  const seguits = tots ? tots.map((x) => x.id) : ordre, lloc = seguits.indexOf(id);
+  const vei = (n, text) => h('a', lloc >= 0 && seguits[lloc + n] ? { class: 'boto secundari', href: '#p/' + seguits[lloc + n] } : { class: 'boto secundari', 'aria-disabled': 'true' }, text);
+  buida(arrel, h('div', { class: 'dalt' }, h('p', {}, h('a', { href: '#' }, 'Tots els problemes')), seguits.length > 1 && h('nav', { class: 'veins', 'aria-label': 'Altres problemes' }, vei(-1, 'Anterior'), vei(1, 'Següent'))),
+    h('div', { class: 'dues' }, h('article', {}, titol, etiquetes, avisTret, enunciat, mostres, plecs, peu),
       h('section', { class: 'fil', 'aria-label': 'Comentaris' }, recompte, llista, forma)));
   pintaFitxa(); pintaComentaris(); escrit(); dades.heVist(id);
   const para = dades.escolta([{ table: 'missatges', filter: 'problema_id=eq.' + id }, { table: 'problemes', filter: 'id=eq.' + id }],

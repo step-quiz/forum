@@ -72,6 +72,7 @@ async def main():
             await pg.goto(W); await pg.get_by_label("Correu").fill(email); await pg.get_by_label("Contrasenya", exact=True).fill(clau)
             await pg.get_by_role("button", name="Entra", exact=True).click()
         async def dins(pg): await expect(pg.get_by_role("heading", name="Problemes", exact=True)).to_be_visible()
+        async def boto_a(pg, nom): await pg.get_by_role("link", name=nom, exact=True).click()
         async def veu(pg, text): await expect(pg.get_by_text(text)).to_be_visible()
         boto = lambda pg, nom: pg.get_by_role("button", name=nom, exact=True)
         comentari = lambda pg: pg.get_by_label("El teu comentari", exact=True)
@@ -138,17 +139,17 @@ async def main():
         await boto(d, "Publica el problema").click(); await expect(d.locator("article h1 .katex")).to_be_visible(); pid = int(d.url.split("#p/")[-1])
         await expect(m.locator(f'a[href="#p/{pid}"]')).to_be_visible(); prova("la resta el veu a la llista a l'instant", True)
         prova("el títol de la pestanya no porta dòlars", await d.title() == "La suma de 2027 enters · Fòrum de problemes", await d.title())
-        prova("la resposta i la resolució surten plegades", await d.locator(".plecs details").count() == 2 and await d.locator(".plecs details[open]").count() == 0)
+        prova("la resposta i la resolució surten plegades", await d.locator(".mostres input").count() == 2 and await d.locator(".plec:visible").count() == 0)
 
         print("6. Comentaris a l'instant")
         await m.locator(f'a[href="#p/{pid}"]').click(); await veu(m, "Encara no hi ha comentaris")
         await comentari(m).fill("I si demanem que siguin **positius**? Llavors $x_i\\ge 1$ i no hi ha solució."); await expect(m.locator(".previa .katex")).to_be_visible(); await boto(m, "Envia").click()
         await expect(fila(d, "I si demanem")).to_be_visible(); prova("en David veu el comentari de la Marta sense recarregar", await d.locator(".comentaris li strong").first.inner_text() == "Marta Puig Serra")
         await comentari(d).fill("Bona idea."); await comentari(d).press("Control+Enter"); await expect(fila(m, "Bona idea.")).to_be_visible(); prova("Ctrl+Retorn envia", True)
-        await d.locator(".plecs summary").first.click(); await foto(d, "07-problema")
+        await d.get_by_label("Mostra la resposta").check(); await foto(d, "07-problema")
         await fila(m, "I si demanem").get_by_role("button", name="Edita").click(); await m.locator(".comentaris textarea").fill("I si han de ser positius?"); await boto(m, "Desa").click()
         await expect(fila(d, "I si han de ser positius?")).to_be_visible(); prova("editar un comentari propi arriba a l'instant i queda marcat", await d.locator(".comentaris li").first.get_by_text("editat").is_visible())
-        prova("la resposta que en David tenia oberta hi continua", await d.locator(".plecs details").first.evaluate("e=>e.open"))
+        prova("la resposta que en David tenia oberta hi continua", await d.locator("#resposta").is_visible() and await d.get_by_label("Mostra la resposta").is_checked() and not await d.locator("#resolucio").is_visible())
         prova("ningú no té botons als comentaris dels altres, tret de l'administració", await fila(m, "Bona idea.").get_by_role("button").count() == 0 and await fila(d, "positius").get_by_role("button", name="Treu").count() == 1)
         await fila(m, "positius").get_by_role("button", name="Treu").click(); await expect(d.locator(".comentaris li").first.get_by_text("Comentari tret")).to_be_visible(); prova("un comentari tret desapareix de les pantalles obertes", True)
         await boto(m, "Desfés").click(); await expect(fila(d, "I si han de ser positius?")).to_be_visible(); prova("i es pot desfer", True)
@@ -186,7 +187,7 @@ async def main():
         await d.get_by_role("link", name="Edita", exact=True).click(); await expect(d.get_by_label("Títol")).to_have_value("La suma de $2027$ enters")
         crida("PATCH", f"/rest/v1/problemes?id=eq.{pid}", {"tema": "Nombres"}, td); await d.get_by_label("Títol").fill("La suma de molts enters"); await boto(d, "Desa els canvis").click()
         await veu(d, "Algú ha editat aquest problema mentre hi treballaves"); prova("no es trepitgen: avisa i conserva el text", await d.get_by_label("Títol").input_value() == "La suma de molts enters")
-        await boto(d, "Cancel·la").click(); await expect(d.locator(".fitxa")).to_contain_text("Nombres")
+        await boto(d, "Cancel·la").click(); await expect(d.locator(".etiquetes")).to_contain_text("Nombres")
 
         print("10. Paperera")
         await boto(d, "Posa a la paperera").click(); await veu(m, "Aquest problema és a la paperera"); prova("qui el tenia obert ho veu, i ja no hi pot comentar", not await boto(m, "Envia").is_visible())
@@ -248,8 +249,46 @@ async def main():
         for text, lect in (("x" * 4001, r[0]["lectura"]), ("hola", "no-és-una-lectura"), ("hola", david["id"])): prova(f"rebutja una resposta dolenta ({len(text)} caràcters)", re.match("No publicat|Falta", eina("respon", lectura=lect, text=text, motiu="x")))
         await d.goto(W + "/#docents"); await veu(d, "Està engegada."); await veu(d, "Contesto a Pere."); await veu(d, "Només donen les gràcies."); await foto(d, "20-docents-ia"); await boto(d, "Atura la IA").click(); await veu(d, "Està aturada: no llegeix res")
         prova("aturada, ni llegeix ni escriu", pendents() == {"encesa": False, "problemes": []} and eina("respon", lectura=r[0]["lectura"], text="hola", motiu="x").startswith("No publicat")); await boto(d, "Engega la IA").click(); await veu(d, "Està engegada.")
-        await pe.goto(W + "/#"); await dins(pe); await expect(pe.locator(".nou", has_text="Nou")).to_be_visible(); await pe.locator(f'a[href="#p/{pid}"]').click(); await expect(pe.locator("article h1")).to_be_visible(); await pe.wait_for_timeout(400); await pe.go_back(); await dins(pe); prova("el que no he obert surt com a «Nou», i deixa de sortir-hi quan l'obro", await pe.locator(".nou").count() == 0)
+        await pe.goto(W + "/#"); await dins(pe); await expect(pe.locator(".nou", has_text="Nou")).to_be_visible(); await pe.locator(f'a[href="#p/{pid}"]').click(); await expect(pe.locator("article h1")).to_be_visible(); await pe.wait_for_timeout(400); prova("en un problema que no havia obert, són nous els comentaris dels altres i no els meus", await pe.locator(".nou-c").count() > 1 and await fila(pe, "Gràcies!").locator(".nou-c").count() == 0); await pe.go_back(); await dins(pe); prova("el que no he obert surt com a «Nou», i deixa de sortir-hi quan l'obro", await pe.locator(".nou").count() == 0)
         eina("respon", lectura=r[0]["lectura"], text="La resposta «zero» també és bona.", motiu="x"); await expect(pe.locator(".nou", has_text="Novetats")).to_be_visible(); await pe.get_by_label("Només el que és nou per a mi (1)").check(); prova("si la IA hi escriu, surt «Novetats» a l'instant", await pe.locator(".problemes > li").count() == 1); await pe.get_by_label("Només el que és nou").uncheck()
+        await pe.locator(f'a[href="#p/{pid}"]').click(); await expect(fila(pe, "La resposta «zero»").locator(".nou-c")).to_be_visible(); prova("i a dins, només aquell comentari porta la marca «Nou»", await pe.locator(".nou-c").count() == 1)
+
+        print("12c. Imatges")
+        # Una foto de 3000×2000 amb dades amagades, feta aquí mateix, i un PNG transparent
+        FES = "([w,a,t]) => { const c=document.createElement('canvas'); c.width=w; c.height=a; const x=c.getContext('2d'); if (t==='image/jpeg') { x.fillStyle='#7fa'; x.fillRect(0,0,w,a); } x.strokeStyle='#123'; x.lineWidth=w/80; x.beginPath(); x.moveTo(w*.1,a*.9); x.lineTo(w*.9,a*.9); x.lineTo(w*.3,a*.1); x.closePath(); x.stroke(); return c.toDataURL(t).split(',')[1]; }"
+        jpg = base64.b64decode(await d.evaluate(FES, [3000, 2000, "image/jpeg"])); amagat = b"Exif\0\0GPS-DE-CASA"; jpg = jpg[:2] + b"\xff\xe1" + (len(amagat) + 2).to_bytes(2, "big") + amagat + jpg[2:]
+        png = base64.b64decode(await d.evaluate(FES, [500, 400, "image/png"]))
+        def fitxer(metode, ruta, clau=None, cos=None, tipus="image/png", **cap):
+            r = urllib.request.Request(W + "/storage/v1/object/" + ruta, method=metode, data=cos, headers={"apikey": CLAU, "Content-Type": tipus, **({"Authorization": "Bearer " + clau} if clau else {}), **cap})
+            try:
+                with urllib.request.urlopen(r) as f: return f.status, f.headers.get("content-type"), f.read()
+            except urllib.error.HTTPError as e: return e.code, "", e.read()
+        DINS = "(e,[on,dades,tipus,nom,text]) => { const b=Uint8Array.from(atob(dades),c=>c.charCodeAt(0)), t=new DataTransfer(); t.items.add(new File([b],nom,{type:tipus})); if (text) t.setData('text/plain',text); const ev = on==='paste' ? new ClipboardEvent('paste',{clipboardData:t,bubbles:true,cancelable:true}) : new DragEvent('drop',{dataTransfer:t,bubbles:true,cancelable:true}); e.dispatchEvent(ev); return ev.defaultPrevented; }"
+        VISTA = "e => new Promise(r => { const m = () => e.naturalWidth ? r([e.naturalWidth, e.naturalHeight, e.offsetWidth]) : setTimeout(m, 50); m(); })"
+        s64 = lambda b: base64.b64encode(b).decode()
+        await d.goto(W + f"/#edita/{pid}"); en = d.get_by_label("Enunciat"); await expect(en).to_have_value(re.compile("La suma")); await en.evaluate("e=>{e.focus();e.setSelectionRange(0,0)}")
+        await d.locator(".camp", has=en).locator("input[type=file]").set_input_files({"name": "foto.jpg", "mimeType": "image/jpeg", "buffer": jpg})
+        await expect(en).to_have_value(re.compile(r"^\[imatge:[a-z2-7]{12}\]\n")); nom1 = re.search(r"imatge:([a-z2-7]{12})", await en.input_value())[1]
+        mides = await d.locator(".vista .imatge img").evaluate(VISTA); prova("el botó puja la imatge, la redueix i surt a la previsualització", mides[:2] == [1600, 1067], mides); await foto(d, "21-imatge-editor")
+        s, tipus, cos = fitxer("GET", "imatges/" + nom1, tp); prova("el que es desa no porta les dades amagades de la foto", s == 200 and tipus == "image/webp" and b"GPS-DE-CASA" not in cos and len(cos) < 200000, (s, tipus, len(cos)))
+        await boto(d, "Desa els canvis").click(); await expect(d.locator("article h1")).to_be_visible(); mides = await pe.locator("article .imatge img").evaluate(VISTA); prova("en Pere la veu a l'enunciat a l'instant", mides[0] == 1600 and mides[2] <= 520, mides)
+        c = comentari(pe); await c.fill("Jo ho veig així:"); await c.evaluate("e=>e.setSelectionRange(99,99)"); prova("enganxar una captura la puja", await c.evaluate(DINS, ["paste", s64(png), "image/png", "image.png", ""])); await expect(c).to_have_value(re.compile(r"^Jo ho veig així:\n\[imatge:[a-z2-7]{12}\]\n$"))
+        await c.fill((await c.input_value()).strip()[:-1] + " petita]"); await expect(pe.locator(".previa .imatge.petita")).to_be_visible(); await boto(pe, "Envia").click(); prova("i al comentari surt petita, a la pantalla dels altres", (await fila(d, "Jo ho veig així").locator(".imatge.petita img").evaluate(VISTA))[2] <= 260)
+        prova("si enganxen text amb una foto del text, com fa el Word, val el text", not await c.evaluate(DINS, ["paste", s64(png), "image/png", "image.png", "Hola"]))
+        await c.evaluate(DINS, ["drop", s64(png), "image/png", "figura.png", ""]); await boto(pe, "Envia").click(); await expect(pe.locator(".comentaris > li").last.locator(".imatge img")).to_be_visible(); prova("arrossegar-la també, i «Envia» espera que s'acabi de pujar", await c.input_value() == "")
+        await c.evaluate(DINS, ["drop", s64(b"hola"), "application/pdf", "examen.pdf", ""]); await veu(pe, "Aquí només hi pots deixar imatges."); await c.evaluate(DINS, ["drop", s64(b"hola"), "image/png", "trencada.png", ""]); await veu(pe, "No s'ha pogut obrir «trencada.png»"); prova("un PDF o una imatge trencada no fan res, i ho diu", await c.input_value() == "")
+        b = [fitxer("GET", "imatges/" + nom1)[0], fitxer("GET", "public/imatges/" + nom1)[0], fitxer("GET", "authenticated/imatges/" + nom1)[0]]; prova("sense haver entrat, ningú no veu cap imatge", all(x >= 400 for x in b), b)
+        dolents = {"un fitxer HTML": ("POST", "abcdefghijkl", b"<script>", "text/html", {}), "un nom que no toca": ("POST", "../x", png, "image/png", {}), "un nom amb carpeta": ("POST", "a/abcdefghijkl", png, "image/png", {}), "una de 4 MB": ("POST", "abcdefghijkm", b"0" * 4000000, "image/png", {}), "canviar la d'un altre": ("PUT", nom1, png, "image/png", {}), "trepitjar-la": ("POST", nom1, png, "image/png", {"x-upsert": "true"})}
+        for que, (metode, nom, cos_, tipus, cap) in dolents.items(): s, _, r = fitxer(metode, "imatges/" + nom, tp, cos_, tipus, **cap); prova(f"no deixa pujar {que} ({s})" if metode == "POST" else f"ni {que} ({s})", s >= 400, r[:200])
+        fitxer("DELETE", "imatges/" + nom1, tp); prova("ni esborrar-la", fitxer("GET", "imatges/" + nom1, tp)[2] == cos)
+        crida("POST", "/rest/v1/rpc/canvia_docent", {"p_id": pere["id"], "p_rol": "docent", "p_actiu": False}, td); b = fitxer("GET", "imatges/" + nom1, tp)[0], fitxer("POST", "imatges/abcdefghijkl", tp, png)[0]; crida("POST", "/rest/v1/rpc/canvia_docent", {"p_id": pere["id"], "p_rol": "docent", "p_actiu": True}, td); prova("amb l'accés aturat, ni veure'n ni posar-ne", min(b) >= 400, b)
+        r = mcp("tools/call", {"name": "problemes_pendents", "arguments": {}})[1]["result"]["content"]; im = [x for x in r if x["type"] == "image"]; prova("la IA també les veu, cada una amb el seu nom", len(im) == 3 and im[0]["mimeType"] == "image/webp" and base64.b64decode(im[0]["data"]) == cos and nom1 in r[1]["text"], [x["type"] for x in r])
+        for x in json.loads(r[0]["text"])["problemes"]: eina("respon", lectura=x["lectura"], text="", motiu="x")
+        sf = await obre("Com un Safari"); await sf.add_init_script("const t=HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob=function(f,m,q){return t.call(this,f,m==='image/webp'?'image/png':m,q)}"); await entra(sf, "david@institut.cat", "la-del-david"); await dins(sf); await sf.goto(W + f"/#p/{pid}")
+        await comentari(sf).evaluate(DINS, ["drop", s64(png), "image/png", "figura.png", ""]); await expect(comentari(sf)).to_have_value(re.compile("imatge:")); nom2 = re.search(r"imatge:([a-z2-7]{12})", await comentari(sf).input_value())[1]; prova("un Safari, que no sap fer WebP, la puja en PNG", fitxer("GET", "imatges/" + nom2, td)[1] == "image/png"); await comentari(sf).fill(""); await sf.context.close()
+        s = await obre("Sense fase 4"); await entra(s, "david@institut.cat", "la-del-david"); await dins(s); await s.route("**/storage/v1/**", lambda r: r.fulfill(status=400, json={"statusCode": "404", "error": "Bucket not found", "message": "Bucket not found"})); await s.goto(W + f"/#p/{pid}"); await expect(s.get_by_text("[No s'ha pogut obrir la imatge]").first).to_be_visible()
+        await comentari(s).evaluate(DINS, ["drop", s64(png), "image/png", "figura.png", ""]); await veu(s, "cal executar sql/fase-4.sql"); prova("si falta l'SQL de les imatges, ho diu i la resta funciona", True); await s.context.close()
+        await foto(pe, "22-imatge-comentari")
 
         print("13. Llista llarga, pantalles petites i versió nova")
         MOSTRES = [("Encaixades", "1r ESO", "Comptar", "En una festa, tothom ha encaixat la mà amb tothom una sola vegada. Hi ha hagut $66$ encaixades. Quanta gent hi havia?"),
@@ -259,10 +298,10 @@ async def main():
         for k in range(12):
             titol, curs, tema, enunciat = MOSTRES[k % 4]; persona, clau = ((marta, tm), (pere, tp))[k % 2]
             crida("POST", "/rest/v1/problemes", {"titol": titol + (f" ({k // 4 + 1})" if k > 3 else ""), "curs": curs, "tema": tema, "enunciat": enunciat, "autor_id": persona["id"]}, clau)
-        await d.goto(W + "/#"); await veu(d, "13 problemes"); await foto(d, "11-llista"); prova("només s'esvaeixen els enunciats que no hi caben", await d.locator(".tast.tallat").count() == 3, await d.locator(".tast.tallat").count())
-        await d.evaluate("window.scrollTo(0, 900)"); await d.wait_for_timeout(250); await d.locator('.problemes a[href^="#p/"]').nth(5).click(); await expect(d.locator("article h1")).to_be_visible(); dalt = await d.evaluate("scrollY")
-        await d.go_back(); await veu(d, "13 problemes"); await d.wait_for_timeout(200); prova("un problema s'obre des de dalt i, en tornar enrere, la llista és on era", dalt == 0 and abs(await d.evaluate("scrollY") - 900) < 5, (dalt, await d.evaluate("scrollY")))
-        await d.get_by_label("Cerca").fill("geometria cercle"); await veu(d, "3 de 13"); await d.get_by_label("Cerca").fill("algebra zzz"); await boto(d, "Treu els filtres").click(); await veu(d, "13 problemes"); prova("la cerca troba per tema i enunciat, sense accents ni majúscules", True)
+        await d.goto(W + "/#"); await veu(d, "13 problemes"); await foto(d, "11-llista"); altes = await d.locator(".tast").evaluate_all("l=>l.map(e=>e.offsetHeight)"); prova("de cada enunciat, a la llista en surten com a màxim dues línies", len(altes) == 13 and max(altes) <= 60 and "[imatge" not in await d.locator(".problemes").inner_text(), altes)
+        await d.evaluate("window.scrollTo(0, 500)"); await d.wait_for_timeout(250); await d.locator('.problemes a[href^="#p/"]').nth(5).click(); await expect(d.locator("article h1")).to_be_visible(); dalt = await d.evaluate("scrollY")
+        await d.go_back(); await veu(d, "13 problemes"); await d.wait_for_timeout(200); prova("un problema s'obre des de dalt i, en tornar enrere, la llista és on era", dalt == 0 and abs(await d.evaluate("scrollY") - 500) < 5, (dalt, await d.evaluate("scrollY")))
+        await d.get_by_label("Cerca").fill("geometria cercle"); await veu(d, "3 de 13"); noms = await d.locator(".problemes h2").all_inner_texts(); await d.locator(".problemes h2 a").first.click(); await boto_a(d, "Següent"); await expect(d.locator("article h1")).to_have_text(noms[1]); await boto_a(d, "Següent"); await expect(d.locator("article h1")).to_have_text(noms[2]); prova("«Següent» segueix la llista filtrada, i a l'últim no va enlloc", await d.locator(".veins [aria-disabled]").inner_text() == "Següent"); await d.get_by_role("link", name="Tots els problemes").click(); await veu(d, "3 de 13"); await d.get_by_label("Cerca").fill("algebra zzz"); await boto(d, "Treu els filtres").click(); await veu(d, "13 problemes"); prova("la cerca troba per tema i enunciat, sense accents ni majúscules", True)
         for ample in (360, 700, 900):
             t = await obre(f"A {ample}", viewport={"width": ample, "height": 740}); await t.goto(W); await expect(boto(t, "Entra")).to_be_visible(); fora = {"entrada": await t.evaluate(SURT)}
             if ample == 360: await foto(t, "12-entrada-mobil")

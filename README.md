@@ -3,11 +3,11 @@
 Private forum where maths teachers of one school publish problems and discuss them. One thread is one problem.
 Live at https://forum.step-quiz.net. Interface in Catalan.
 
-Status: **phase 1** (sign-in, problems, comments) in use since 30 December 2026. **Phase 2** (the AI, «Maryam», and «new for me» marks) is built and
-tested in the bench; whether it is live depends on the owner having applied `sql/fase-2.sql` and set up the connector: [`TODO.md`](TODO.md).
+Status: in use since 30 December 2026, with the AI («Maryam») commenting every night. Images need `sql/fase-4.sql`; until it is applied, the
+button answers with a sentence that says so and everything else works. What is pending: [`TODO.md`](TODO.md).
 
 Static site, vanilla ES modules, no build, no dependencies to install: Cloudflare Pages publishes every commit of `main`.
-The server side is a Supabase project (Postgres + Auth + Data API + Realtime) plus one Edge Function of ours, the door of the AI.
+The server side is a Supabase project (Postgres + Auth + Data API + Realtime + Storage) plus one Edge Function of ours, the door of the AI.
 
 ## Map
 
@@ -20,6 +20,7 @@ The server side is a Supabase project (Postgres + Auth + Data API + Realtime) pl
 | `js/dades.js` | Every call to Supabase. Turns every error into a sentence to show (`explica`). Realtime (`escolta`) |
 | `js/text.js` | Text format: `analitza()` is a pure parser, `posaText()` / `posaTitol()` make DOM nodes |
 | `js/dom.js` | `h()` (element builder), `camp()` (label + control + help), `creix()` (growing textarea) |
+| `js/imatges.js` | `ambImatges(area, ctx)`: button, paste and drop on a textarea; redraws the picture smaller before uploading it |
 | `js/temps.js`, `js/esborranys.js` | Relative dates; drafts in `localStorage` |
 | `js/vistes/*.js` | One module per screen. Each exports a function `(arrel, …, ctx)` that paints and may return a clean-up function |
 | `js/package.json` | Only `"type": "module"`, so that Node checks the syntax of the modules. Nothing to install |
@@ -27,6 +28,7 @@ The server side is a Supabase project (Postgres + Auth + Data API + Realtime) pl
 | `sql/fase-1.sql` | The whole database of phase 1. Run once, in a new project, in the SQL Editor |
 | `sql/fase-2.sql` | What phase 2 adds: switch and log of the AI, the two functions it can call, visits of each person |
 | `sql/fase-3.sql` | The AI is called Maryam: `pendents_ia()` again, with `@Maryam` instead of the first name it had |
+| `sql/fase-4.sql` | Images: a private Storage bucket and its two policies |
 | `supabase/functions/maryam/index.ts` | Edge Function: an MCP server with two tools. Pasted by hand in the dashboard. Plain JavaScript in a `.ts` file |
 | `ia/encarrec.txt` | The prompt of the scheduled task, in Catalan. The task holds a copy: change both |
 | `correus/*.html` | Bodies of the two e-mails that Supabase Auth sends. They are pasted by hand in the dashboard |
@@ -43,17 +45,21 @@ Routes (hash): `#` list · `#p/ID` problem · `#edita/ID` · `#nou` · `#paperer
   account: Google, or e-mail and password. The first person registered is `admin`, the rest `docent`. The Google button
   appears by itself when the provider is enabled in Supabase (read from `/auth/v1/settings`, public).
 - **Problems.** Title (formulas allowed), course, topic, statement, answer, solution. Author and administrators edit; everybody
-  reads and comments. Answer and solution are folded. Two people editing at once: the second save is refused and keeps its
+  reads and comments. Answer and solution appear when each person ticks «Mostra la resposta» / «Mostra la resolució». Two people editing at once: the second save is refused and keeps its
   text (`versio`). Nothing is deleted: the bin (`tret`) can be undone by the author or an administrator.
 - **Comments.** The author edits and removes their own; administrators remove any. A removed comment leaves an empty row
   («Comentari tret») and can be restored by whoever removed it.
+- **Images**, in statements, solutions and comments: button, paste or drop. The text keeps `[imatge:ID]`, or `[imatge:ID petita]` / `[imatge:ID gran]`;
+  several on one line go side by side. A click opens it whole. Only signed-in members can see them.
+- **Next and previous** follow the list as it was left, with its search and filters.
 - **Live.** Lists and open problems refresh by themselves, also after losing the connection or waking the computer. Where the network blocks
   WebSockets, they look for news every 30 seconds.
 - **Text.** Paragraphs, `- ` and `1. ` lists, `**bold**`, `*italic*`, `` `code` ``, links, `$…$` and `$$…$$` (also `\(…\)`, `\[…\]`).
   In formulas, a comma between two digits is decimal (`2,5`); with a space it is a list (`(2, 5)`). Extra macros: `\Q`, `\C`, `\mcd`, `\mcm`.
 - **The AI.** Every night at 04:17 a scheduled task of the owner's Claude account reads what is new and comments, or keeps silent. It signs as «Maryam»
   with the label «IA». `@Maryam` in a comment asks for an answer. «Docents» has the off switch and the last things it did, with the reason.
-- **New for me.** «Nou» (never opened) and «Novetats» (something moved since I last opened it) in the list, with a filter.
+- **New for me.** «Nou» (never opened) and «Novetats» (something moved since I last opened it) in the list, with a filter. Inside a problem, «Nou» on each
+  comment written by others since the last visit.
 - If phase 2 is not in the database, the site hides both things and works as before.
 - **Going back** from a problem returns to the same point of the list.
 - **Drafts.** Whatever is being written survives closing the tab. Signing out erases it, because staff-room computers are shared.
@@ -70,6 +76,8 @@ row, so stopping someone's access takes effect at once even with an open session
 
 Phase 2: `ia` (one row: `encesa`, `darrera_passada`), `lectures_ia` (each reading of a problem by the AI and how it ended), `visites`. Functions for the
 site: `encen_ia`, `darreres_ia` (administrators), `he_vist`. Functions for the AI, executable only by `service_role`: `pendents_ia`, `respon_ia`.
+
+Phase 4: Storage bucket `imatges` (private, 3 MB, webp/png/jpeg). Members read and add; nobody changes or deletes from the site.
 
 ## Supabase settings that the site relies on
 
@@ -99,7 +107,7 @@ for up to one year.
 ## Tests
 
 `node proves/comprova.mjs` (syntax, broken links between files, secrets, text parser; no installation) and
-`proves/e2e/banc.sh` (real browsers against a local copy of Supabase's own Auth server and Data API).
+`proves/e2e/banc.sh` (real browsers against a local copy of Supabase's own Auth server, Data API and Storage).
 What is **not** covered by any test: a real Supabase project, real Google sign-in, the real Realtime server, real e-mail delivery.
 
 ## Deliver

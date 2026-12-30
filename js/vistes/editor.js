@@ -3,6 +3,7 @@ import { h, buida, camp, creix } from '../dom.js';
 import { posaText, posaTitol } from '../text.js';
 import * as dades from '../dades.js';
 import * as esborranys from '../esborranys.js';
+import { ambImatges, acabades } from '../imatges.js';
 
 export async function editor(arrel, id, ctx) {
   const p = id ? await dades.problema(id) : { titol: '', curs: '', tema: '', enunciat: '', resposta: '', resolucio: '', autor_id: ctx.jo.id };
@@ -57,6 +58,7 @@ export async function editor(arrel, id, ctx) {
   const digues = (text, ...mes) => { avis.className = 'missatge mal'; buida(avis, text, mes); };
   const forma = h('form', { class: 'editor', novalidate: true, onsubmit: async (e) => {
     e.preventDefault(); if (desa.disabled) return;
+    desa.disabled = true; await acabades(); desa.disabled = false;
     if (!titol.value.trim()) return reclama(titol, 'Posa-hi un títol.');
     if (!enunciat.value.trim()) return reclama(enunciat, 'Escriu l\'enunciat.');
     desa.disabled = true; buida(avis);
@@ -73,9 +75,9 @@ export async function editor(arrel, id, ctx) {
   } },
     camp('Títol', titol),
     h('div', { class: 'parella' }, camp('Curs', curs), camp('Tema', tema), temes),
-    camp('Enunciat', enunciat, 'Les fórmules van entre dòlars: $x^2+1$, o entre dos dòlars si van centrades en una línia. Una línia en blanc separa paràgrafs.'),
+    camp('Enunciat', enunciat, ambImatges(enunciat, ctx), 'Les fórmules van entre dòlars: $x^2+1$, o entre dos dòlars si van centrades en una línia. Una línia en blanc separa paràgrafs.'),
     camp('Resposta', resposta, 'Queda plegada: cadascú l\'obre quan vol.'),
-    camp('Resolució', resolucio),
+    camp('Resolució', resolucio, ambImatges(resolucio, ctx)),
     h('p', { class: 'accions' }, desa, h('button', { type: 'button', class: 'secundari', onclick: () => descarta(id ? 'p/' + id : '') }, 'Cancel·la')), avis);
 
   buida(arrel, h('h1', { tabindex: '-1' }, id ? 'Edita el problema' : 'Problema nou'),

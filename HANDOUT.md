@@ -64,6 +64,19 @@ KaTeX: `trust: false`, `maxExpand` and `maxSize` limited. In titles the formula 
 The statement font is Computer Modern (CMU Serif, subset to Latin). It is thinner than KaTeX's letters, hence the tiny
 `-webkit-text-stroke` in `.enunciat`.
 
+**Look.** Chosen by the owner with a configurator on 30 December 2026: cards on grey, light top bar, course and topic as coloured labels, LaTeX letter
+for titles and statements. Fields are white outside the cards and tinted inside. `.tast` (list) shows the first paragraph cut at two lines.
+
+**Images.** `text.js` knows nothing about servers: `app.js` gives it `dades.imatge` through `usaImatges()`. That function returns a `blob:` address, or a
+promise the first time; the previews repaint at every key, and a promise each time would make the picture blink. Traps:
+
+- The bucket is private, so `<img src>` cannot point to it: the picture is downloaded with the session and shown from memory (`blob:` in the CSP).
+- Every picture is redrawn on a canvas before uploading: 1,600 px at most, white background (a transparent drawing vanishes in the dark theme), and no EXIF,
+  which in a phone photo carries the place. Safari cannot write WebP and returns a PNG without complaining: the type of the result is checked.
+- Word and Excel put on the clipboard the text and also a picture of the text. If there is text, the text wins.
+- Forms wait for `acabades()` before reading the textarea: pressing «Envia» while a picture goes up must not lose it.
+- Editing a problem never deletes its old pictures. To delete one for real (say, a pupil's name in it): Supabase dashboard → Storage → `imatges`.
+
 ## 4. Security
 
 - CSP without `unsafe-inline` for scripts or style sheets. `style-src-attr 'unsafe-inline'` is for KaTeX. To add a third-party host,
@@ -73,6 +86,8 @@ The statement font is Computer Modern (CMU Serif, subset to Latin). It is thinne
 - `alter default privileges … revoke` in the SQL: new tables and functions are born closed. Each new function needs its explicit `grant execute`.
 - Those default privileges do not cover `PUBLIC`, which can execute any new function: `revoke … from public` by name in every new SQL file.
 - `autor_id` cannot be forged (policy `with check`), `es_ia` cannot be set from the site (no column grant).
+- Storage: `insert` checks the name (12 characters, no folders), and without `update` or `delete` policies nobody can replace someone else's picture. The type
+  and the 3 MB limit are of the bucket, so they hold for calls that skip the page.
 - The last active administrator cannot be removed (`canvia_docent`, with the rows locked).
 
 ## 5. Facts about the services, with the date they were checked (30 December 2026)
@@ -91,10 +106,16 @@ Read in Supabase's own source and guides (github.com/supabase/supabase, `apps/st
   for some organisations. If the owner's account did not offer it, the function would need OAuth. Static keys in the URL are ruled out by the MCP specification.
 - A scheduled task of Claude created from a conversation can use the connectors of the account, and starts in Auto mode.
 
+- Storage on the free plan: 1 GB, and 5 GB of traffic a month. A redrawn picture weighs 30 to 300 kB.
+- `postgres` may write in `storage.buckets` and create policies on `storage.objects` (Storage migrations 0046 and 0049; `supautils` for the policies). The SQL Editor
+  warns about `drop policy`, so `fase-4.sql` creates them only if they are missing.
+
 ## 6. The AI
 
 **Path.** Scheduled task (prompt `ia/encarrec.txt`) → custom connector → Edge Function `maryam` → `pendents_ia()` / `respon_ia()` with the secret key.
-The function only checks the key and translates MCP; every rule is in `sql/fase-2.sql` (`pendents_ia()`, in `fase-3.sql`), where it can be tested. The two tools are the limit, not the prompt.
+The function only checks the key and translates MCP; every rule is in `sql/fase-2.sql` (`pendents_ia()`, in `fase-3.sql`), where it can be tested. In the forum, the two tools are the limit, not the prompt.
+Outside it they are not: a scheduled run starts with every connector of the owner's account (Drive, Slides, Spotify…) in Auto mode, and the task form has no
+connector picker (checked on 30 December 2026). Only the prompt keeps the run away from them. More people in the forum = reason to look at this again.
 
 **Pending.** `peces_ia()` lists what people have written in a problem as keys: a hash of title, statement, answer and solution, and one hash per comment. A problem is
 pending when that list is not contained in the one the AI saw when it last closed a reading. No clocks: nothing written while the AI is thinking gets
@@ -103,6 +124,9 @@ lost, editing a comment counts, removing one or changing only the course does no
 **Readings.** `pendents_ia()` opens a reading (`lectures_ia`) per problem and hands out its id. `respon_ia()` takes that id, not a problem number: the AI cannot
 choose where it writes, nor answer twice, nor answer a reading older than 6 hours. Two overlapping runs: the second gets «No publicat». An empty text closes the
 reading in silence. `respon_ia()` always answers with a sentence for the model.
+
+**Pictures.** After the JSON, `problemes_pendents` adds each picture of the texts as an MCP `image` block, preceded by its name: 8 and 4 MB per call at most, and a
+sentence for the ones left out. Names inside a picture cannot be hidden.
 
 **Names.** `amaga_noms()` replaces the name shown in the forum, the Google one and the one implied by the e-mail (whole, and first name) by «Persona N»,
 and any address by «[correu]». In statements only whole names are replaced: «En Pere té 3 pomes» is about nobody. It cannot recognise a nickname or a

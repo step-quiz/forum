@@ -44,6 +44,9 @@ export function explica(e) {
   if (codi === '42501' && /row-level security|permission denied/i.test(text)) return 'No tens permís per fer això.';
   if (codi === '42501' || (codi === '23514' && !/violates check/.test(text))) return text + '.';      // missatges de la nostra base de dades
   if (codi === '23514') return 'Hi ha algun camp buit o massa llarg.';
+  if (/bucket not found/i.test(text)) return 'Encara no s\'hi poden posar imatges: cal executar sql/fase-4.sql al SQL Editor de Supabase.';
+  if (/maximum allowed size/i.test(text)) return 'Aquesta imatge pesa massa.';
+  if (/row-level security/i.test(text)) return 'No tens permís per fer això.';
   if (/error sending/i.test(text)) return 'No s\'ha pogut enviar el correu. L\'administració ha de revisar l\'SMTP a Supabase.';
   if (/password should be at least/i.test(text)) return 'La contrasenya ha de tenir com a mínim 8 caràcters.';
   return `No s'ha pogut fer (${codi || text || 'error desconegut'}). Torna-ho a provar.`;
@@ -64,7 +67,7 @@ export const demanaEnllac = (email) => demana(sb.auth.resetPasswordForEmail(emai
 // 'email' val tant per a l'enllaç de la contrasenya oblidada com per al de la invitació
 export const obreEnllac = (token_hash) => demana(sb.auth.verifyOtp({ token_hash, type: 'email' }));
 export const posaContrasenya = (password) => demana(sb.auth.updateUser({ password }));
-export const surt = () => sb.auth.signOut({ scope: 'local' });
+export const surt = () => { for (const u of baixades.values()) if (typeof u === 'string') URL.revokeObjectURL(u); baixades.clear(); return sb.auth.signOut({ scope: 'local' }); };
 
 // ---------- Persones ----------
 export const persones = () => demana(sb.from('persones').select('id, nom, rol, actiu'));
@@ -99,6 +102,24 @@ export const editaComentari = async (id, text) => {
 };
 export const treuComentari = (id) => demana(sb.rpc('treu_missatge', { p_id: id }));
 export const recuperaComentari = (id) => demana(sb.rpc('recupera_missatge', { p_id: id }));
+
+// ---------- Imatges (sql/fase-4.sql) ----------
+// Són privades: es baixen amb la sessió, un sol cop, i la pàgina les ensenya des de la memòria
+const baixades = new Map();
+export async function pujaImatge(blob) {
+  const nom = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => 'abcdefghijklmnopqrstuvwxyz234567'[b & 31]).join('');
+  await demana(sb.storage.from('imatges').upload(nom, blob, { contentType: blob.type, cacheControl: '31536000' }));
+  baixades.set(nom, URL.createObjectURL(blob));
+  return nom;
+}
+// L'adreça de la imatge o, si encara s'ha de baixar, una promesa
+export function imatge(nom) {
+  if (!baixades.has(nom)) {
+    baixades.set(nom, demana(sb.storage.from('imatges').download(nom)).then((b) => { const u = URL.createObjectURL(b); baixades.set(nom, u); return u; },
+      (e) => { baixades.delete(nom); throw e; }));
+  }
+  return baixades.get(nom);
+}
 
 // ---------- Novetats i IA (sql/fase-2.sql) ----------
 // Si la base de dades encara no té la fase 2, la pàgina funciona igual, sense aquestes coses

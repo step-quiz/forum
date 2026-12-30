@@ -11,20 +11,23 @@
 
 ## Pending
 
-1. **Phase 2, the AI**: built (`HANDOUT.md` §6). Pending: the owner applies `sql/fase-3.sql`, redeploys the function, adds the connector; then a first run with him
-   watching, and the scheduled task (every night, 04:17 Europe/Madrid, as he chose on 30 December 2026).
-2. **Phase 3**: some 20 cases (correct problem, wrong statement, wrong answer, orders hidden in a comment, a question about someone's
+1. **Train the tone of the AI.** The connection works since 30 December 2026: first comment published with the owner watching, nightly task at 04:17 Europe/Madrid.
+   He found that comment «know-it-all, pedantic, patronizing». `ia/encarrec.txt` got a first section «EL TO» that day; the training itself is pending: read
+   the comments of some nights with him and adjust. The scheduled task holds a copy of the file: change both.
+2. **Images**: built on 30 December 2026. The owner has to run `sql/fase-4.sql` and paste the function again; the prompt of the scheduled task gets the section «LES IMATGES».
+3. **Phase 3**: some 20 cases (correct problem, wrong statement, wrong answer, orders hidden in a comment, a question about someone's
    private life, nothing to add…) run through the real task before leaving it alone at night.
-3. **Phase 4**: change proposals (the AI, or a teacher, suggests a new wording and the author accepts it with a button), automatic
+4. **Phase 5**: change proposals (the AI, or a teacher, suggests a new wording and the author accepts it with a button), automatic
    backup.
-4. Google sign-in is not set up: the owner has put it off. Entry is by invitation and password; e-mail delivery works in production.
+5. Google sign-in is not set up: the owner has put it off. Entry is by invitation and password; e-mail delivery works in production.
 
 ## Ideas, none of them promised
 
 - Register teachers from «Docents» without opening Supabase. Needs an Edge Function (`auth.admin.inviteUserByEmail`): natural once
   phase 2 has one.
-- Figures. Today a problem can only link to a picture or a GeoGebra applet. It would need Supabase Storage with its own policies
-  and `img-src` in the CSP.
+- Hide part of a comment, `||like this||`, so that nobody gives the answer away. Built in the configurator; the owner left it off on 30 December 2026.
+- Rating of difficulty and «I have checked the answer». Same place, also off. It would need a table.
+- Pictures that no text uses any more stay in Storage. With 1 GB there is no hurry; if it fills up, list them and compare with the texts.
 - «This computer is shared» box at sign-in: session in `sessionStorage`, gone when the browser is closed.
 - Print a selection of problems, or copy them as LaTeX for a worksheet.
 - The list asks for at most 1,000 problems and searches in the browser. Beyond that, search in Postgres.

@@ -1,5 +1,5 @@
 // Porta del banc de proves: fa el paper de la passarel·la de Supabase i de Cloudflare Pages en una sola adreça.
-//   /auth/v1 → GoTrue (9999) · /rest/v1 → PostgREST (3000) · /realtime/v1 → imitació de Realtime · la resta, el web
+//   /auth/v1 → GoTrue (9999) · /rest/v1 → PostgREST (3000) · /storage/v1 → Storage (5100) · /realtime/v1 → imitació de Realtime · la resta, el web
 // A més, un servidor de correu (2525) que guarda el que rep i un «GitLab» fals (9100) que fa de Google.
 import http from 'node:http'; import net from 'node:net'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -32,6 +32,7 @@ const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost:8080');
   if (u.pathname.startsWith('/auth/v1/')) return passa(req, res, 9999, req.url.slice(8));
   if (u.pathname.startsWith('/rest/v1/')) return passa(req, res, 3000, req.url.slice(8));
+  if (u.pathname.startsWith('/storage/v1/')) return passa(req, res, 5100, req.url.slice(11));
   if (u.pathname === '/functions/v1/maryam') { const p = http.request({ port: 8000, host: '127.0.0.1', path: '/maryam', method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }); p.on('error', () => { res.writeHead(502); res.end(); }); req.pipe(p); return; }
   if (u.pathname === '/__correus') { res.end(JSON.stringify(correus)); return; }
   if (u.pathname === '/__qui') { qui = Object.fromEntries(u.searchParams); res.end('fet'); return; }
