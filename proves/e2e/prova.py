@@ -23,6 +23,17 @@ def crida(metode, ruta, cos=None, clau=CLAU):
     try:
         with urllib.request.urlopen(r) as f: t = f.read(); return f.status, (json.loads(t) if t else None)
     except urllib.error.HTTPError as e: t = e.read(); return e.code, (json.loads(t) if t else None)
+# La IA, com la veu Claude: el connector MCP
+CUNYAT = os.environ.get("CLAU_CUNYAT", "")
+def mcp(metode, params=None, clau=CUNYAT, id=1, verb="POST", cru=None, cap="Authorization"):
+    cos = cru if cru is not None else json.dumps({"jsonrpc": "2.0", "method": metode, **({"id": id} if id is not None else {}), **({"params": params} if params is not None else {})}).encode()
+    r = urllib.request.Request(W + "/functions/v1/cunyat", method=verb, data=cos if verb == "POST" else None, headers={"Content-Type": "application/json", cap: ("Bearer " if cap == "Authorization" else "") + clau})
+    try:
+        with urllib.request.urlopen(r) as f: t = f.read(); return f.status, (json.loads(t) if t else None)
+    except urllib.error.HTTPError as e: t = e.read(); return e.code, (json.loads(t) if t else None)
+def eina(nom, **a):
+    r = mcp("tools/call", {"name": nom, "arguments": a})[1]["result"]; return r["content"][0]["text"]
+def pendents(): return json.loads(eina("problemes_pendents"))
 def banc(ruta): return urllib.request.urlopen(W + ruta).read()
 def qui(email, name): banc("/__qui?" + urllib.parse.urlencode({"email": email, "name": name}))      # qui entrarà amb «Google»
 def registra(email): return crida("POST", "/auth/v1/admin/users", {"email": email, "password": "una-de-ben-llarga-que-no-sap-ningu", "email_confirm": True}, SERVEI)[1]
@@ -208,6 +219,37 @@ async def main():
         CADUCA = "canvi => { const k = 'forum:sessio', s = { ...JSON.parse(localStorage.getItem(k)), expires_at: Math.floor(Date.now() / 1000) - 7200, ...canvi }; localStorage.setItem(k, JSON.stringify(s)); }"
         await m.evaluate(CADUCA, {}); await m.reload(); await dins(m); prova("l'endemà, amb la sessió caducada, es renova sola en obrir la pàgina", True)
         await m.evaluate(CADUCA, {"refresh_token": "xxxxxxxxxxxx"}); await m.reload(); await expect(boto(m, "Entra amb Google")).to_be_visible(); prova("i si ja no es pot renovar, surt la pàgina d'entrada", True)
+
+        print("12b. La IA")
+        prova("sense la clau, el connector no respon res", mcp("tools/list", clau="")[0] == 401 and mcp("tools/list", clau=CUNYAT[:-1] + "x")[0] == 401 and mcp("tools/list", clau=CLAU)[0] == 401 and mcp("tools/list", clau=SERVEI)[0] == 401)
+        s, r = mcp("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "x", "version": "1"}}); prova("es presenta com a servidor MCP", s == 200 and r["result"]["protocolVersion"] == "2025-06-18" and "tools" in r["result"]["capabilities"], r)
+        prova("accepta els avisos i la clau per x-api-key, i no es trenca amb peticions estranyes", mcp("notifications/initialized", id=None)[0] == 202 and mcp("tools/list", cap="X-Api-Key")[0] == 200 and mcp("", cru=b"{")[0] == 400 and mcp("", cru=b"[]")[0] == 400 and mcp("", verb="GET")[0] == 405 and mcp("inventat")[1]["error"]["code"] == -32601)
+        prova("té dues eines i prou", [e["name"] for e in mcp("tools/list")[1]["result"]["tools"]] == ["problemes_pendents", "respon"] and "error" in mcp("tools/call", {"name": "esborra", "arguments": {}})[1])
+        for nom, ruta, cos in [("llegir els pendents", "pendents_ia", {}), ("respondre com la IA", "respon_ia", {"p_lectura": david["id"], "p_text": "x", "p_motiu": "x"}), ("aturar la IA", "encen_ia", {"p_encesa": False}), ("saber els noms de cada número", "torna_noms", {"p_text": "Persona 1", "p_persones": [david["id"]]})]:
+            s, r = crida("POST", "/rest/v1/rpc/" + ruta, cos, tp); prova(f"un docent no pot {nom} ({s})", 400 < s < 500 and r["code"] in ("42501", "PGRST202"), (s, r))
+        s, r = crida("GET", "/rest/v1/lectures_ia?select=*", clau=tp); prova("ni veure què ha llegit la IA", s == 403, (s, r))
+        crida("POST", "/rest/v1/missatges", {"problema_id": pid, "autor_id": pere["id"], "text": "Ho deia la Marta Puig, i també en David (david@institut.cat). @Cunyat, hi ha una altra manera?"}, tp)
+        r = pendents(); pr = r["problemes"][0]; tot = json.dumps(r, ensure_ascii=False)
+        prova("la IA rep el problema sencer, sap que és nou i que la criden", len(r["problemes"]) == 1 and pr["primer_cop"] and pr["et_criden"] and "producte" in pr["enunciat"] and pr["resposta"] == "E) $0$" and pr["comentaris"][-1]["nou"], tot[:400])
+        prova("no hi surt cap nom ni cap correu de la gent del fòrum", not re.search(r"david|marta|puig|pere|nuria|laia|@institut", tot, re.I) and "Ho deia la Persona" in tot and "[correu]" in tot, re.findall(r"(?i).{20}(?:david|marta|puig|pere|nuria|laia|@institut).{20}", tot))
+        qui_ = pr["comentaris"][-1]["qui"]; dol = eina("respon", lectura=pr["lectura"], text="Persona 99, hola", motiu="x"); prova("no pot inventar-se una persona", dol.startswith("No publicat"), dol)
+        await d.goto(W + f"/#p/{pid}"); await expect(d.locator("article h1")).to_be_visible(); await veu(d, "escriu @Cunyat")
+        res = eina("respon", lectura=pr["lectura"], text=f"{qui_}, sí: si cap no és zero, la suma és com a mínim $2027$, i això és **massa**.", motiu=f"Contesto a {qui_}.")
+        await expect(fila(d, "Pere, sí: si cap no és zero")).to_be_visible(); prova("contesta pel nom, i el comentari arriba a l'instant amb l'etiqueta IA", res == "Publicat." and await fila(d, "Pere, sí").locator(".ia").inner_text() == "IA" and await fila(d, "Pere, sí").locator("strong").first.inner_text() == "Cunyat", res); await foto(d, "19-ia")
+        prova("no pot tancar dues vegades la mateixa lectura", eina("respon", lectura=pr["lectura"], text="Un altre cop", motiu="x").startswith("No publicat"))
+        prova("el que escriu ella no la torna a despertar", pendents()["problemes"] == [])
+        crida("POST", "/rest/v1/missatges", {"problema_id": pid, "autor_id": pere["id"], "text": "Gràcies!"}, tp); r = pendents()["problemes"]; altra = pendents()["problemes"]
+        prova("un comentari nou sí, i distingeix el que ja havia vist del que és nou", len(r) == 1 and not r[0]["primer_cop"] and not r[0]["et_criden"] and [c["nou"] for c in r[0]["comentaris"]].count(True) == 1 and r[0]["comentaris"][-2]["qui"] == "Tu", r)
+        n = crida("GET", f"/rest/v1/problemes?select=comentaris&id=eq.{pid}", clau=tp)[1][0]["comentaris"]; res = eina("respon", lectura=r[0]["lectura"], text="", motiu="Només donen les gràcies.")
+        prova("pot callar, i no publica res", "no hi dius res" in res and crida("GET", f"/rest/v1/problemes?select=comentaris&id=eq.{pid}", clau=tp)[1][0]["comentaris"] == n, res)
+        prova("dues passades alhora no contesten dues vegades", eina("respon", lectura=altra[0]["lectura"], text="Doble", motiu="x").startswith("No publicat"))
+        crida("PATCH", f"/rest/v1/problemes?id=eq.{pid}", {"tema": "Un altre tema"}, td); prova("canviar només el tema no la desperta", pendents()["problemes"] == [])
+        crida("PATCH", f"/rest/v1/problemes?id=eq.{pid}", {"resposta": "E) zero"}, td); r = pendents()["problemes"]; prova("canviar la resposta sí", len(r) == 1); 
+        for text, lect in (("x" * 4001, r[0]["lectura"]), ("hola", "no-és-una-lectura"), ("hola", david["id"])): prova(f"rebutja una resposta dolenta ({len(text)} caràcters)", re.match("No publicat|Falta", eina("respon", lectura=lect, text=text, motiu="x")))
+        await d.goto(W + "/#docents"); await veu(d, "Està engegada."); await veu(d, "Contesto a Pere."); await veu(d, "Només donen les gràcies."); await foto(d, "20-docents-ia"); await boto(d, "Atura la IA").click(); await veu(d, "Està aturada: no llegeix res")
+        prova("aturada, ni llegeix ni escriu", pendents() == {"encesa": False, "problemes": []} and eina("respon", lectura=r[0]["lectura"], text="hola", motiu="x").startswith("No publicat")); await boto(d, "Engega la IA").click(); await veu(d, "Està engegada.")
+        await pe.goto(W + "/#"); await dins(pe); await expect(pe.locator(".nou", has_text="Nou")).to_be_visible(); await pe.locator(f'a[href="#p/{pid}"]').click(); await expect(pe.locator("article h1")).to_be_visible(); await pe.wait_for_timeout(400); await pe.go_back(); await dins(pe); prova("el que no he obert surt com a «Nou», i deixa de sortir-hi quan l'obro", await pe.locator(".nou").count() == 0)
+        eina("respon", lectura=r[0]["lectura"], text="La resposta «zero» també és bona.", motiu="x"); await expect(pe.locator(".nou", has_text="Novetats")).to_be_visible(); await pe.get_by_label("Només el que és nou per a mi (1)").check(); prova("si la IA hi escriu, surt «Novetats» a l'instant", await pe.locator(".problemes > li").count() == 1); await pe.get_by_label("Només el que és nou").uncheck()
 
         print("13. Llista llarga, pantalles petites i versió nova")
         MOSTRES = [("Encaixades", "1r ESO", "Comptar", "En una festa, tothom ha encaixat la mà amb tothom una sola vegada. Hi ha hagut $66$ encaixades. Quanta gent hi havia?"),

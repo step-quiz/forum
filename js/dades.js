@@ -100,6 +100,14 @@ export const editaComentari = async (id, text) => {
 export const treuComentari = (id) => demana(sb.rpc('treu_missatge', { p_id: id }));
 export const recuperaComentari = (id) => demana(sb.rpc('recupera_missatge', { p_id: id }));
 
+// ---------- Novetats i IA (sql/fase-2.sql) ----------
+// Si la base de dades encara no té la fase 2, la pàgina funciona igual, sense aquestes coses
+export const visites = async () => { try { return new Map((await demana(sb.from('visites').select('problema_id, vist').limit(1000))).map((v) => [v.problema_id, v.vist])); } catch { return null; } };
+export const heVist = (id) => demana(sb.rpc('he_vist', { p_problema: id })).catch(() => {});
+export const estatIa = async () => { try { return await demana(sb.from('ia').select('encesa, darrera_passada').maybeSingle()); } catch { return null; } };
+export const encenIa = (si) => demana(sb.rpc('encen_ia', { p_encesa: si }));
+export const darreresIa = () => demana(sb.rpc('darreres_ia'));
+
 // ---------- Canvis a l'instant ----------
 // Crida `avis` cada cop que canvia alguna d'aquestes taules. Quan es recupera la connexió també: pot haver passat alguna cosa.
 // I si la connexió directa no funciona (hi ha xarxes d'institut que la tallen), mira cada mig minut si hi ha res de nou.

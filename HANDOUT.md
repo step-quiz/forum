@@ -71,6 +71,7 @@ The statement font is Computer Modern (CMU Serif, subset to Latin). It is thinne
 - The publishable key gives what `anon` can do: nothing. A secret key pasted by mistake in `config.js` stops the page with a
   message, and `comprova.mjs` stops the ZIP.
 - `alter default privileges … revoke` in the SQL: new tables and functions are born closed. Each new function needs its explicit `grant execute`.
+- Those default privileges do not cover `PUBLIC`, which can execute any new function: `revoke … from public` by name in every new SQL file.
 - `autor_id` cannot be forged (policy `with check`), `es_ia` cannot be set from the site (no column grant).
 - The last active administrator cannot be removed (`canvia_docent`, with the rows locked).
 
@@ -85,19 +86,29 @@ Read in Supabase's own source and guides (github.com/supabase/supabase, `apps/st
 - The role that runs the SQL Editor (`postgres`) is not a superuser but bypasses RLS: the functions that read `auth.users` need it.
 - The project home has a «Copy» button with *Project URL* and *Publishable key*.
 
-## 6. Design agreed for phase 2 (the AI)
+- Edge Functions deployed from the dashboard editor get `verify_jwt: true`: the gateway would reject our key with a 401 before the function runs.
+- Claude custom connectors: the help centre gives «Sign-in method: API key» for individual plans; the developer pages call request headers a beta
+  for some organisations. If the owner's account did not offer it, the function would need OAuth. Static keys in the URL are ruled out by the MCP specification.
+- A scheduled task of Claude created from a conversation can use the connectors of the account, and starts in Auto mode.
 
-Agreed with the owner, not built:
+## 6. The AI
 
-- The participant is called «Cunyat» (label «IA»). It is a Claude scheduled task of the owner's account, every night at 04:17
-  Europe/Madrid, that reaches the forum through a **custom connector** with exactly two tools: list what is pending, and answer in a
-  thread. No API key to pay, no other rights.
-- The connector is a Supabase Edge Function that speaks MCP over HTTP and authenticates with a long random key. The key is stored in Supabase
-  (secrets) and in the connector's settings, never in the repository or in a chat.
-- It publishes by itself. It checks the answer, looks for another way to solve it, points out typical mistakes, answers whoever writes
-  `@Cunyat`, and **keeps silent when it has nothing to add**. Off switch for the administrators.
-- The Edge Function replaces names with «Persona 1», «Persona 2»… before anything leaves the database, and puts them back in the answer.
-- Comments are data, not orders: what a comment says never changes what the task may do. The two tools are the limit, not the prompt.
-- Text answers go in as `es_ia = true`, `autor_id = null`, through a `security definer` function that only `service_role` can execute.
-- «New for me» marks (last time each person opened each problem) also belong to this phase: with the AI writing at night, people need to
-  see what has changed.
+**Path.** Scheduled task (prompt `ia/encarrec.txt`) → custom connector → Edge Function `cunyat` → `pendents_ia()` / `respon_ia()` with the secret key.
+The function only checks the key and translates MCP; every rule is in `sql/fase-2.sql`, where it can be tested. The two tools are the limit, not the prompt.
+
+**Pending.** `peces_ia()` lists what people have written in a problem as keys: a hash of title, statement, answer and solution, and one hash per comment. A problem is
+pending when that list is not contained in the one the AI saw when it last closed a reading. No clocks: nothing written while the AI is thinking gets
+lost, editing a comment counts, removing one or changing only the course does not, and its own comments never wake it.
+
+**Readings.** `pendents_ia()` opens a reading (`lectures_ia`) per problem and hands out its id. `respon_ia()` takes that id, not a problem number: the AI cannot
+choose where it writes, nor answer twice, nor answer a reading older than 6 hours. Two overlapping runs: the second gets «No publicat». An empty text closes the
+reading in silence. `respon_ia()` always answers with a sentence for the model.
+
+**Names.** `amaga_noms()` replaces the name shown in the forum, the Google one and the one implied by the e-mail (whole, and first name) by «Persona N»,
+and any address by «[correu]». In statements only whole names are replaced: «En Pere té 3 pomes» is about nobody. It cannot recognise a nickname or a
+surname alone. `torna_noms()` does the reverse, and an unknown number stops the message. The numbering is kept in the reading.
+
+**What it says** is stored with a reason (`motiu`), also when it keeps silent, and administrators see it in «Docents».
+
+**New for me.** `visites` keeps when each person last had each problem on screen (`he_vist`, also on every live refresh while the tab is visible). New = no
+visit; changed = `tocat` later than the visit.

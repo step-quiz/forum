@@ -83,6 +83,7 @@ main:focus{outline:none}
 .tast{font:18px/1.5 var(--enunciat);margin:8px 0 12px;max-width:76ch;max-height:13.4em;overflow:hidden}
 .tast.tallat{-webkit-mask-image:linear-gradient(#000 75%,transparent);mask-image:linear-gradient(#000 75%,transparent)}
 .dades{display:flex;flex-wrap:wrap;gap:2px 24px;margin:0;color:var(--suau);font-size:16px}.dades .n{color:var(--tinta);font-weight:700}
+.dades .nou{background:var(--accent);color:var(--sobre-accent);font-weight:700;font-size:14px;padding:1px 8px;border-radius:3px;align-self:center}
 .buit{padding:44px 0!important}
 .peu{margin-top:34px;padding-top:16px;border-top:1.5px solid var(--ratlla)}
 @media(max-width:640px){.filtres{grid-template-columns:1fr 1fr}.filtres .camp:first-child{grid-column:1/-1}}
@@ -118,6 +119,7 @@ main h2+ol{margin-top:12px}.estret{max-width:460px}.estret h2{margin:38px 0 14px
 .taula{overflow-x:auto;margin:20px 0 38px}table{border-collapse:collapse;width:100%;font-size:16px}
 th,td{text-align:left;padding:8px 18px 8px 0;border-bottom:1.5px solid var(--ratlla);vertical-align:middle;white-space:nowrap}thead th{color:var(--suau);font-weight:400}
 td select{min-height:40px;padding:6px 8px;width:auto}.aturat th,.aturat td{color:var(--suau)}
+.ia-estat{margin-top:44px}.ia-estat h2{margin-bottom:12px}td.llarg{white-space:normal;min-width:240px}.ia-estat tbody th{white-space:normal;min-width:180px;font-weight:400}
 @media(max-width:640px){.taula thead{display:none}.taula table,.taula tbody,.taula tr,.taula th,.taula td{display:block}.taula tr{padding:12px 0;border-bottom:1.5px solid var(--ratlla)}
   .taula th,.taula td{border:0;padding:3px 0;white-space:normal}.taula td[data-nom]::before{content:attr(data-nom) ": ";color:var(--suau)}}
 

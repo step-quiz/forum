@@ -7,7 +7,7 @@ parser and the dates (`text.test.mjs`). One second, nothing to install. GitHub r
 
 ## Whole journey: `proves/e2e/banc.sh`
 
-Several real browsers at once (Chromium through Playwright) against a local Supabase, some 70 checks in one minute: entry through the two doors,
+Several real browsers at once (Chromium through Playwright) against a local Supabase, some 100 checks in one minute: entry through the two doors,
 invitations, forgotten password, problems, live comments, bin, rights tried directly against the API, two people editing the
 same thing, lost connection, 360 px, dark theme, console errors.
 
@@ -19,6 +19,7 @@ Needs Linux x86-64 with `postgresql-16`, Node ≥ 20 and Python with `playwright
 | `./banc.sh` | Clean database, servers and tests |
 | `CAPTURES=/tmp/cap ./banc.sh` | Also saves a screenshot of every screen: look at them after touching the styles |
 | `./banc.sh engega` | Only the servers, at http://localhost:8080 with an empty database |
+| `FASES=1 ./banc.sh engega` | The new site with the database of phase 1 only |
 | `./banc.sh atura` | Stops everything |
 | `ABANS_SQL="…" ./banc.sh engega` | Runs that SQL before ours, to imitate a project that is not new |
 
@@ -29,6 +30,7 @@ What is real and what is not:
 | Auth, Data API | The same programs that Supabase uses, official binaries (versions at the top of `banc.sh`), configured as `README.md` says |
 | Database | PostgreSQL 16. Role `postgres` with the privileges it has in Supabase: no superuser, bypasses RLS |
 | Cloudflare Pages | `porta.mjs` applies `_headers` as Cloudflare does |
+| Edge Function | The real file, run by Deno (what Supabase uses), called as Claude calls it. The gateway in front of it is not there |
 | Realtime | **Imitated** in `porta.mjs`: same messages, and each person receives only what their role can read |
 | Google | **Imitated** by a false GitLab: the same path inside Auth, another provider |
 | E-mail | A local server keeps the messages, and the test opens their links |

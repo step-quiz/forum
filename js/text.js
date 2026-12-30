@@ -86,7 +86,7 @@ function node(n, titol) {
 function encabeix(desti) {
   for (const f of desti.querySelectorAll('.formula:not(.gran)')) {
     f.classList.remove('ampla');
-    const lloc = (f.closest('p, li, h1, h2') || desti).clientWidth;
+    const lloc = (f.closest('p, li, h1, h2, th, td') || desti).clientWidth;
     if ([...f.querySelectorAll('.base')].some((b) => b.offsetWidth > lloc)) f.classList.add('ampla');
   }
   desti.classList.toggle('tallat', desti.scrollHeight > desti.clientHeight + 4);

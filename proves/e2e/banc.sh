@@ -9,10 +9,10 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd); ARREL=$(cd "$AQUI/../.." && pwd)
 export BANC=${BANC:-/tmp/forum-banc} PGHOST=${BANC:-/tmp/forum-banc}/pg PGPORT=5544 DB=forum
 export SECRET=super-secret-jwt-token-with-at-least-32-characters-long
-AUTH=v2.201.0 REST=v14.5 BIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1)
+AUTH=v2.201.0 REST=v14.5 DENO=v2.1.4 BIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1)
 mkdir -p "$BANC/pg"; cd "$BANC"
 
-atura() { for p in porta gotrue postgrest; do [ -f $p.pid ] && kill "$(cat $p.pid)" 2>/dev/null; rm -f $p.pid; done; return 0; }
+atura() { for p in porta gotrue postgrest deno; do [ -f $p.pid ] && kill "$(cat $p.pid)" 2>/dev/null; rm -f $p.pid; done; return 0; }
 com_postgres() { if [ "$(id -u)" = 0 ]; then su postgres -c "$1"; else bash -c "$1"; fi; }
 espera() { for _ in $(seq 60); do curl -sf -o /dev/null "$1" && return 0; sleep .25; done; echo "No respon: $1"; return 1; }
 atura
@@ -21,6 +21,7 @@ if [ "${1:-}" = atura ]; then com_postgres "$BIN/pg_ctl -D $BANC/pg/dades -m fas
 # ---------- Programes: els mateixos que fa servir Supabase ----------
 [ -x gotrue/auth ] || { mkdir -p gotrue; curl -fsSL "https://github.com/supabase/auth/releases/download/$AUTH/auth-$AUTH-x86.tar.gz" | tar xz -C gotrue; }
 [ -x postgrest ] || curl -fsSL "https://github.com/PostgREST/postgrest/releases/download/$REST/postgrest-$REST-linux-static-x86-64.tar.xz" | tar xJ
+[ -x deno ] || { curl -fsSL -o deno.zip "https://github.com/denoland/deno/releases/download/$DENO/deno-x86_64-unknown-linux-gnu.zip"; unzip -qo deno.zip; rm deno.zip; }
 [ -d node_modules/ws ] || { echo '{"private":true}' > package.json; npm install --silent ws pg; }
 
 # ---------- Base de dades ----------
@@ -64,13 +65,17 @@ gotrue/auth migrate > gotrue-migra.log 2>&1 || { tail -5 gotrue-migra.log; exit 
 $S -d $DB -c "grant usage on schema auth to postgres, anon, authenticated, service_role; grant all on all tables in schema auth to postgres; grant execute on all functions in schema auth to postgres, anon, authenticated, service_role"
 
 [ -n "${ABANS_SQL:-}" ] && $S -d $DB -c "$ABANS_SQL"
-psql -X -v ON_ERROR_STOP=1 -q -U postgres -d $DB -f "$ARREL/sql/fase-1.sql"
+for f in "$ARREL"/sql/fase-${FASES:-*}.sql; do psql -X -v ON_ERROR_STOP=1 -q -U postgres -d $DB -f "$f"; done      # FASES=1 imita la web nova amb la base de dades vella
 
 # ---------- Servidors ----------
 MODULS="$BANC/package.json" nohup node "$AQUI/porta.mjs" > porta.log 2>&1 & echo $! > porta.pid
 nohup gotrue/auth serve > gotrue.log 2>&1 & echo $! > gotrue.pid
 printf 'db-uri = "postgres://authenticator@localhost:%s/%s"\ndb-schemas = "public"\ndb-anon-role = "anon"\ndb-max-rows = 1000\njwt-secret = "%s"\nserver-port = 3000\nserver-host = "127.0.0.1"\n' $PGPORT $DB $SECRET > postgrest.conf
 nohup ./postgrest postgrest.conf > postgrest.log 2>&1 & echo $! > postgrest.pid
+export CLAU_CUNYAT=clau-de-prova-del-cunyat-0123456789abcdef
+SUPABASE_URL=http://localhost:8080 SUPABASE_SERVICE_ROLE_KEY=$(node -e 'const c=require("crypto"),b=(x)=>Buffer.from(x).toString("base64url"),s=b(`{"alg":"HS256","typ":"JWT"}`)+"."+b(`{"role":"service_role","exp":4000000000}`);console.log(s+"."+c.createHmac("sha256",process.env.SECRET).update(s).digest("base64url"))') \
+  nohup ./deno run --no-lock --allow-net --allow-env "$ARREL/supabase/functions/cunyat/index.ts" > deno.log 2>&1 & echo $! > deno.pid
+for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8000/ && break; sleep .25; done
 espera http://localhost:8080/ && espera http://127.0.0.1:9999/health && espera http://127.0.0.1:3000/
 [ "${1:-}" = engega ] && { echo "El fòrum és a http://localhost:8080 (base de dades buida)."; exit 0; }
 python3 "$AQUI/prova.py"

@@ -6,7 +6,7 @@ import * as dades from '../dades.js';
 import * as esborranys from '../esborranys.js';
 
 export async function problema(arrel, id, ctx) {
-  let [p, ll] = await Promise.all([dades.problema(id), dades.comentaris(id)]);
+  let [p, ll, ia] = await Promise.all([dades.problema(id), dades.comentaris(id), dades.estatIa()]);
   if (!p) {
     buida(arrel, h('h1', { tabindex: '-1' }, 'Aquest problema no existeix'), h('p', {}, h('a', { href: '#' }, 'Torna als problemes')));
     return null;
@@ -114,7 +114,8 @@ export async function problema(arrel, id, ctx) {
     } catch (err) { ctx.avisa(err.message, { mal: true }); }
     envia.disabled = false;
   } }, h('label', { for: 'comentari' }, 'El teu comentari'), area, previa,
-    h('p', { class: 'accions' }, envia, h('span', { class: 'ajuda' }, 'Les fórmules van entre dòlars: $x^2+1$')));
+    h('p', { class: 'accions' }, envia, h('span', { class: 'ajuda' }, 'Les fórmules van entre dòlars: $x^2+1$')),
+    ia?.encesa && h('p', { class: 'ajuda' }, 'Cada nit, en Cunyat, que és una IA, mira els problemes que tenen alguna cosa nova. Si vols que et contesti, escriu @Cunyat. Es pot equivocar.'));
   const escrit = () => { const f = teFormat(area.value); previa.hidden = !f; if (f) posaText(previa.lastChild, area.value); };
   area.addEventListener('input', () => { esborranys.desa(nomEsborrany, area.value); escrit(); });
   creix(area); tecles(area, forma);
@@ -126,11 +127,12 @@ export async function problema(arrel, id, ctx) {
     if ([...comentaris, nou].some((x) => x.autor_id && !ctx.persones.has(x.autor_id))) await ctx.carregaPersones();     // algú acabat de registrar
     const canvia = nou.versio !== p.versio || nou.tret !== p.tret;
     p = nou; ll = comentaris; if (canvia) pintaFitxa(); pintaComentaris();
+    if (!document.hidden) dades.heVist(id);                                  // el que arriba mentre s'està mirant ja no és cap novetat
   }
   buida(arrel, h('p', { class: 'torna' }, h('a', { href: '#' }, 'Tots els problemes')),
     h('div', { class: 'dues' }, h('article', {}, titol, avisTret, enunciat, plecs), fitxa,
       h('section', { class: 'fil', 'aria-label': 'Comentaris' }, recompte, llista, forma)));
-  pintaFitxa(); pintaComentaris(); escrit();
+  pintaFitxa(); pintaComentaris(); escrit(); dades.heVist(id);
   const para = dades.escolta([{ table: 'missatges', filter: 'problema_id=eq.' + id }, { table: 'problemes', filter: 'id=eq.' + id }],
     () => posaAlDia().catch(() => {}));
   const rellotge = setInterval(() => { for (const t of llista.querySelectorAll('time')) t.textContent = quan(t.dateTime); }, 60000);

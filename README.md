@@ -3,10 +3,11 @@
 Private forum where maths teachers of one school publish problems and discuss them. One thread is one problem.
 Live at https://forum.step-quiz.net. Interface in Catalan.
 
-Status: **phase 1** (sign-in, problems, comments). The AI participant is phase 2 and is not here yet: [`TODO.md`](TODO.md).
+Status: **phase 1** (sign-in, problems, comments) in use since 30 December 2026. **Phase 2** (the AI, «Cunyat», and «new for me» marks) is built and
+tested in the bench; whether it is live depends on the owner having applied `sql/fase-2.sql` and set up the connector: [`TODO.md`](TODO.md).
 
 Static site, vanilla ES modules, no build, no dependencies to install: Cloudflare Pages publishes every commit of `main`.
-The server side is a Supabase project (Postgres + Auth + Data API + Realtime); there is no server code of ours.
+The server side is a Supabase project (Postgres + Auth + Data API + Realtime) plus one Edge Function of ours, the door of the AI.
 
 ## Map
 
@@ -24,6 +25,9 @@ The server side is a Supabase project (Postgres + Auth + Data API + Realtime); t
 | `js/package.json` | Only `"type": "module"`, so that Node checks the syntax of the modules. Nothing to install |
 | `css/estil.css` | All styles. Colours are custom properties, with a dark set under `prefers-color-scheme` |
 | `sql/fase-1.sql` | The whole database of phase 1. Run once, in a new project, in the SQL Editor |
+| `sql/fase-2.sql` | What phase 2 adds: switch and log of the AI, the two functions it can call, visits of each person |
+| `supabase/functions/cunyat/index.ts` | Edge Function: an MCP server with two tools. Pasted by hand in the dashboard. Plain JavaScript in a `.ts` file |
+| `ia/encarrec.txt` | The prompt of the scheduled task, in Catalan. The task holds a copy: change both |
 | `correus/*.html` | Bodies of the two e-mails that Supabase Auth sends. They are pasted by hand in the dashboard |
 | `vendor/<name>-<version>/` | KaTeX, supabase-js (UMD) and fonts, self-hosted. The version is in the folder name because they are cached for a year |
 | `_headers` | Cloudflare Pages headers: cache rules and a strict Content-Security-Policy |
@@ -46,6 +50,10 @@ Routes (hash): `#` list · `#p/ID` problem · `#edita/ID` · `#nou` · `#paperer
   WebSockets, they look for news every 30 seconds.
 - **Text.** Paragraphs, `- ` and `1. ` lists, `**bold**`, `*italic*`, `` `code` ``, links, `$…$` and `$$…$$` (also `\(…\)`, `\[…\]`).
   In formulas, a comma between two digits is decimal (`2,5`); with a space it is a list (`(2, 5)`). Extra macros: `\Q`, `\C`, `\mcd`, `\mcm`.
+- **The AI.** Every night at 04:17 a scheduled task of the owner's Claude account reads what is new and comments, or keeps silent. It signs as «Cunyat»
+  with the label «IA». `@Cunyat` in a comment asks for an answer. «Docents» has the off switch and the last things it did, with the reason.
+- **New for me.** «Nou» (never opened) and «Novetats» (something moved since I last opened it) in the list, with a filter.
+- If phase 2 is not in the database, the site hides both things and works as before.
 - **Going back** from a problem returns to the same point of the list.
 - **Drafts.** Whatever is being written survives closing the tab. Signing out erases it, because staff-room computers are shared.
 
@@ -59,6 +67,9 @@ Rights: `anon` has none. `authenticated` has column-level grants plus RLS that a
 row, so stopping someone's access takes effect at once even with an open session. What needs more goes through
 `security definer` functions: `posa_nom`, `llista_docents`, `canvia_docent`, `treu_missatge`, `recupera_missatge`.
 
+Phase 2: `ia` (one row: `encesa`, `darrera_passada`), `lectures_ia` (each reading of a problem by the AI and how it ended), `visites`. Functions for the
+site: `encen_ia`, `darreres_ia` (administrators), `he_vist`. Functions for the AI, executable only by `service_role`: `pendents_ia`, `respon_ia`.
+
 ## Supabase settings that the site relies on
 
 They live only in the dashboard. If something fails after months of working, compare with this table first.
@@ -71,6 +82,12 @@ They live only in the dashboard. If something fails after months of working, com
 | Authentication → Emails → SMTP Settings | Custom SMTP | The built-in sender only writes to members of the Supabase organisation, a few messages per hour. Templates cannot be edited on the free plan without custom SMTP |
 | Authentication → Emails → *Invite user* | `correus/invitacio.html`, subject «Ja pots entrar al fòrum de problemes» | Registering someone |
 | Authentication → Emails → *Reset password* | `correus/contrasenya.html`, subject «La teva contrasenya del fòrum de problemes» | «És el primer cop o he oblidat la contrasenya» |
+
+| Edge Functions → `cunyat` → *Verify JWT with legacy secret* | **off** | The function checks its own key. The editor deploys it on |
+| Edge Functions → Secrets → `CLAU_CUNYAT` | Random key, 32 characters or more | The same one is in the Claude connector. To change it, change both |
+
+Outside Supabase, in the owner's Claude account: the custom connector «Cunyat» (`https://REF.supabase.co/functions/v1/cunyat`, API key as
+`Authorization: Bearer`) and the scheduled task that uses it.
 
 Register a teacher: Authentication → Users → *Add user* → *Send invitation*. (Or *Create new user* with *Auto confirm user?* ticked:
 no e-mail is sent and the person uses «És el primer cop…».)

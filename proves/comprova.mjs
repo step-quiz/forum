@@ -10,6 +10,9 @@ const tots = fitxers('.'), nostres = tots.filter((f) => /^(js|proves)\/.*\.m?js$
 // (js/package.json només hi és per això: sense el «type: module», Node dona per bo un mòdul amb errors)
 prova('sintaxi', nostres.filter((f) => { try { execFileSync(process.execPath, ['--check', path.join(ARREL, f)], { stdio: 'pipe' }); return false; } catch { return true; } }));
 
+// La funció de Supabase és JavaScript amb extensió .ts: es comprova com a mòdul
+prova('sintaxi de la funció de la IA', (() => { try { execFileSync(process.execPath, ['--input-type=module', '--check'], { input: llegeix('supabase/functions/cunyat/index.ts'), stdio: 'pipe' }); return []; } catch (e) { return [String(e.stderr).split('\n').find((l) => /Error/.test(l)) || 'no es pot llegir']; } })());
+
 // Un enllaç trencat a la pàgina, als estils o en un import deixaria la web en blanc
 const enllacos = [...llegeix('index.html').matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => ['index.html', m[1]])
   .concat([...llegeix('css/estil.css').matchAll(/url\(([^)]+)\)/g)].map((m) => ['css/estil.css', path.join('css', m[1])]))
@@ -17,7 +20,7 @@ const enllacos = [...llegeix('index.html').matchAll(/(?:src|href)="([^"#:]+)"/g)
 prova('tots els fitxers que es demanen hi són', enllacos.filter(([, a]) => !hiEs(a)).map(([de, a]) => `${de} demana ${a}`));
 
 // El repositori és públic: cap clau secreta ni cap correu de debò
-const textos = tots.filter((f) => !f.startsWith('vendor/') && /\.(m?js|html|css|sql|md|yml|sh|py|txt)$|^_headers$/.test(f));
+const textos = tots.filter((f) => !f.startsWith('vendor/') && /\.(m?js|ts|html|css|sql|md|yml|sh|py|txt)$|^_headers$/.test(f));
 prova('cap clau secreta', textos.filter((f) => /sb_secret_[A-Za-z0-9]{6}|re_[A-Za-z0-9]{8,}_[A-Za-z0-9]{10}|GOCSPX-[\w-]{10}|sbp_[a-f0-9]{20}|"?role"?:\s*"service_role".*eyJ/.test(llegeix(f))));
 
 prova('js/versio.js té un número', /export const VERSIO = \d+;/.test(llegeix('js/versio.js')) ? [] : ['no es troba «export const VERSIO = n;»']);
