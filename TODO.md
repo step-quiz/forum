@@ -11,7 +11,7 @@
 
 ## Pending
 
-1. **Phase 2, the AI**: built (`HANDOUT.md` §6). Pending: the owner applies the SQL, deploys the function, adds the connector; then a first run with him
+1. **Phase 2, the AI**: built (`HANDOUT.md` §6). Pending: the owner applies `sql/fase-3.sql`, redeploys the function, adds the connector; then a first run with him
    watching, and the scheduled task (every night, 04:17 Europe/Madrid, as he chose on 30 December 2026).
 2. **Phase 3**: some 20 cases (correct problem, wrong statement, wrong answer, orders hidden in a comment, a question about someone's
    private life, nothing to add…) run through the real task before leaving it alone at night.

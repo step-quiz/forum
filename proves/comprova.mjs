@@ -11,7 +11,7 @@ const tots = fitxers('.'), nostres = tots.filter((f) => /^(js|proves)\/.*\.m?js$
 prova('sintaxi', nostres.filter((f) => { try { execFileSync(process.execPath, ['--check', path.join(ARREL, f)], { stdio: 'pipe' }); return false; } catch { return true; } }));
 
 // La funció de Supabase és JavaScript amb extensió .ts: es comprova com a mòdul
-prova('sintaxi de la funció de la IA', (() => { try { execFileSync(process.execPath, ['--input-type=module', '--check'], { input: llegeix('supabase/functions/cunyat/index.ts'), stdio: 'pipe' }); return []; } catch (e) { return [String(e.stderr).split('\n').find((l) => /Error/.test(l)) || 'no es pot llegir']; } })());
+prova('sintaxi de la funció de la IA', (() => { try { execFileSync(process.execPath, ['--input-type=module', '--check'], { input: llegeix('supabase/functions/maryam/index.ts'), stdio: 'pipe' }); return []; } catch (e) { return [String(e.stderr).split('\n').find((l) => /Error/.test(l)) || 'no es pot llegir']; } })());
 
 // Un enllaç trencat a la pàgina, als estils o en un import deixaria la web en blanc
 const enllacos = [...llegeix('index.html').matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => ['index.html', m[1]])

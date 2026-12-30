@@ -93,8 +93,8 @@ Read in Supabase's own source and guides (github.com/supabase/supabase, `apps/st
 
 ## 6. The AI
 
-**Path.** Scheduled task (prompt `ia/encarrec.txt`) → custom connector → Edge Function `cunyat` → `pendents_ia()` / `respon_ia()` with the secret key.
-The function only checks the key and translates MCP; every rule is in `sql/fase-2.sql`, where it can be tested. The two tools are the limit, not the prompt.
+**Path.** Scheduled task (prompt `ia/encarrec.txt`) → custom connector → Edge Function `maryam` → `pendents_ia()` / `respon_ia()` with the secret key.
+The function only checks the key and translates MCP; every rule is in `sql/fase-2.sql` (`pendents_ia()`, in `fase-3.sql`), where it can be tested. The two tools are the limit, not the prompt.
 
 **Pending.** `peces_ia()` lists what people have written in a problem as keys: a hash of title, statement, answer and solution, and one hash per comment. A problem is
 pending when that list is not contained in the one the AI saw when it last closed a reading. No clocks: nothing written while the AI is thinking gets
@@ -107,6 +107,9 @@ reading in silence. `respon_ia()` always answers with a sentence for the model.
 **Names.** `amaga_noms()` replaces the name shown in the forum, the Google one and the one implied by the e-mail (whole, and first name) by «Persona N»,
 and any address by «[correu]». In statements only whole names are replaced: «En Pere té 3 pomes» is about nobody. It cannot recognise a nickname or a
 surname alone. `torna_noms()` does the reverse, and an unknown number stops the message. The numbering is kept in the reading.
+
+**Its name** is Maryam since 30 December 2026; the first version said «Cunyat» and the owner did not like it. The name is in `js/vistes/problema.js`, `js/vistes/docents.js`,
+`sql/fase-3.sql` (the `@` call), `ia/encarrec.txt`, the function, its secret and the connector. In Catalan texts it is feminine: «la Maryam».
 
 **What it says** is stored with a reason (`motiu`), also when it keeps silent, and administrators see it in «Docents».
 

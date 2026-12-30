@@ -58,7 +58,7 @@ export async function problema(arrel, id, ctx) {
       h('time', { datetime: m.creat, title: sencera(m.creat) }, quan(m.creat)), m.editat && h('span', { title: sencera(m.editat) }, 'editat'), accions), cos);
     return li;
   }
-  const nomDe = (m) => (m.es_ia ? 'Cunyat' : ctx.nom(m.autor_id));
+  const nomDe = (m) => (m.es_ia ? 'Maryam' : ctx.nom(m.autor_id));
 
   // Només es refà la fila que ha canviat: res no es mou mentre algú llegeix, selecciona o edita
   function pintaComentaris() {
@@ -115,7 +115,7 @@ export async function problema(arrel, id, ctx) {
     envia.disabled = false;
   } }, h('label', { for: 'comentari' }, 'El teu comentari'), area, previa,
     h('p', { class: 'accions' }, envia, h('span', { class: 'ajuda' }, 'Les fórmules van entre dòlars: $x^2+1$')),
-    ia?.encesa && h('p', { class: 'ajuda' }, 'Cada nit, en Cunyat, que és una IA, mira els problemes que tenen alguna cosa nova. Si vols que et contesti, escriu @Cunyat. Es pot equivocar.'));
+    ia?.encesa && h('p', { class: 'ajuda' }, 'Cada nit, la Maryam, que és una IA, mira els problemes que tenen alguna cosa nova. Si vols que et contesti, escriu @Maryam. Es pot equivocar.'));
   const escrit = () => { const f = teFormat(area.value); previa.hidden = !f; if (f) posaText(previa.lastChild, area.value); };
   area.addEventListener('input', () => { esborranys.desa(nomEsborrany, area.value); escrit(); });
   creix(area); tecles(area, forma);

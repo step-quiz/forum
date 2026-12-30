@@ -24,10 +24,10 @@ def crida(metode, ruta, cos=None, clau=CLAU):
         with urllib.request.urlopen(r) as f: t = f.read(); return f.status, (json.loads(t) if t else None)
     except urllib.error.HTTPError as e: t = e.read(); return e.code, (json.loads(t) if t else None)
 # La IA, com la veu Claude: el connector MCP
-CUNYAT = os.environ.get("CLAU_CUNYAT", "")
-def mcp(metode, params=None, clau=CUNYAT, id=1, verb="POST", cru=None, cap="Authorization"):
+MARYAM = os.environ.get("CLAU_MARYAM", "")
+def mcp(metode, params=None, clau=MARYAM, id=1, verb="POST", cru=None, cap="Authorization"):
     cos = cru if cru is not None else json.dumps({"jsonrpc": "2.0", "method": metode, **({"id": id} if id is not None else {}), **({"params": params} if params is not None else {})}).encode()
-    r = urllib.request.Request(W + "/functions/v1/cunyat", method=verb, data=cos if verb == "POST" else None, headers={"Content-Type": "application/json", cap: ("Bearer " if cap == "Authorization" else "") + clau})
+    r = urllib.request.Request(W + "/functions/v1/maryam", method=verb, data=cos if verb == "POST" else None, headers={"Content-Type": "application/json", cap: ("Bearer " if cap == "Authorization" else "") + clau})
     try:
         with urllib.request.urlopen(r) as f: t = f.read(); return f.status, (json.loads(t) if t else None)
     except urllib.error.HTTPError as e: t = e.read(); return e.code, (json.loads(t) if t else None)
@@ -221,21 +221,21 @@ async def main():
         await m.evaluate(CADUCA, {"refresh_token": "xxxxxxxxxxxx"}); await m.reload(); await expect(boto(m, "Entra amb Google")).to_be_visible(); prova("i si ja no es pot renovar, surt la pàgina d'entrada", True)
 
         print("12b. La IA")
-        prova("sense la clau, el connector no respon res", mcp("tools/list", clau="")[0] == 401 and mcp("tools/list", clau=CUNYAT[:-1] + "x")[0] == 401 and mcp("tools/list", clau=CLAU)[0] == 401 and mcp("tools/list", clau=SERVEI)[0] == 401)
+        prova("sense la clau, el connector no respon res", mcp("tools/list", clau="")[0] == 401 and mcp("tools/list", clau=MARYAM[:-1] + "x")[0] == 401 and mcp("tools/list", clau=CLAU)[0] == 401 and mcp("tools/list", clau=SERVEI)[0] == 401)
         s, r = mcp("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "x", "version": "1"}}); prova("es presenta com a servidor MCP", s == 200 and r["result"]["protocolVersion"] == "2025-06-18" and "tools" in r["result"]["capabilities"], r)
         prova("accepta els avisos i la clau per x-api-key, i no es trenca amb peticions estranyes", mcp("notifications/initialized", id=None)[0] == 202 and mcp("tools/list", cap="X-Api-Key")[0] == 200 and mcp("", cru=b"{")[0] == 400 and mcp("", cru=b"[]")[0] == 400 and mcp("", verb="GET")[0] == 405 and mcp("inventat")[1]["error"]["code"] == -32601)
         prova("té dues eines i prou", [e["name"] for e in mcp("tools/list")[1]["result"]["tools"]] == ["problemes_pendents", "respon"] and "error" in mcp("tools/call", {"name": "esborra", "arguments": {}})[1])
         for nom, ruta, cos in [("llegir els pendents", "pendents_ia", {}), ("respondre com la IA", "respon_ia", {"p_lectura": david["id"], "p_text": "x", "p_motiu": "x"}), ("aturar la IA", "encen_ia", {"p_encesa": False}), ("saber els noms de cada número", "torna_noms", {"p_text": "Persona 1", "p_persones": [david["id"]]})]:
             s, r = crida("POST", "/rest/v1/rpc/" + ruta, cos, tp); prova(f"un docent no pot {nom} ({s})", 400 < s < 500 and r["code"] in ("42501", "PGRST202"), (s, r))
         s, r = crida("GET", "/rest/v1/lectures_ia?select=*", clau=tp); prova("ni veure què ha llegit la IA", s == 403, (s, r))
-        crida("POST", "/rest/v1/missatges", {"problema_id": pid, "autor_id": pere["id"], "text": "Ho deia la Marta Puig, i també en David (david@institut.cat). @Cunyat, hi ha una altra manera?"}, tp)
+        crida("POST", "/rest/v1/missatges", {"problema_id": pid, "autor_id": pere["id"], "text": "Ho deia la Marta Puig, i també en David (david@institut.cat). @Maryam, hi ha una altra manera?"}, tp)
         r = pendents(); pr = r["problemes"][0]; tot = json.dumps(r, ensure_ascii=False)
         prova("la IA rep el problema sencer, sap que és nou i que la criden", len(r["problemes"]) == 1 and pr["primer_cop"] and pr["et_criden"] and "producte" in pr["enunciat"] and pr["resposta"] == "E) $0$" and pr["comentaris"][-1]["nou"], tot[:400])
         prova("no hi surt cap nom ni cap correu de la gent del fòrum", not re.search(r"david|marta|puig|pere|nuria|laia|@institut", tot, re.I) and "Ho deia la Persona" in tot and "[correu]" in tot, re.findall(r"(?i).{20}(?:david|marta|puig|pere|nuria|laia|@institut).{20}", tot))
         qui_ = pr["comentaris"][-1]["qui"]; dol = eina("respon", lectura=pr["lectura"], text="Persona 99, hola", motiu="x"); prova("no pot inventar-se una persona", dol.startswith("No publicat"), dol)
-        await d.goto(W + f"/#p/{pid}"); await expect(d.locator("article h1")).to_be_visible(); await veu(d, "escriu @Cunyat")
+        await d.goto(W + f"/#p/{pid}"); await expect(d.locator("article h1")).to_be_visible(); await veu(d, "escriu @Maryam")
         res = eina("respon", lectura=pr["lectura"], text=f"{qui_}, sí: si cap no és zero, la suma és com a mínim $2027$, i això és **massa**.", motiu=f"Contesto a {qui_}.")
-        await expect(fila(d, "Pere, sí: si cap no és zero")).to_be_visible(); prova("contesta pel nom, i el comentari arriba a l'instant amb l'etiqueta IA", res == "Publicat." and await fila(d, "Pere, sí").locator(".ia").inner_text() == "IA" and await fila(d, "Pere, sí").locator("strong").first.inner_text() == "Cunyat", res); await foto(d, "19-ia")
+        await expect(fila(d, "Pere, sí: si cap no és zero")).to_be_visible(); prova("contesta pel nom, i el comentari arriba a l'instant amb l'etiqueta IA", res == "Publicat." and await fila(d, "Pere, sí").locator(".ia").inner_text() == "IA" and await fila(d, "Pere, sí").locator("strong").first.inner_text() == "Maryam", res); await foto(d, "19-ia")
         prova("no pot tancar dues vegades la mateixa lectura", eina("respon", lectura=pr["lectura"], text="Un altre cop", motiu="x").startswith("No publicat"))
         prova("el que escriu ella no la torna a despertar", pendents()["problemes"] == [])
         crida("POST", "/rest/v1/missatges", {"problema_id": pid, "autor_id": pere["id"], "text": "Gràcies!"}, tp); r = pendents()["problemes"]; altra = pendents()["problemes"]

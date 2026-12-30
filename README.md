@@ -3,7 +3,7 @@
 Private forum where maths teachers of one school publish problems and discuss them. One thread is one problem.
 Live at https://forum.step-quiz.net. Interface in Catalan.
 
-Status: **phase 1** (sign-in, problems, comments) in use since 30 December 2026. **Phase 2** (the AI, «Cunyat», and «new for me» marks) is built and
+Status: **phase 1** (sign-in, problems, comments) in use since 30 December 2026. **Phase 2** (the AI, «Maryam», and «new for me» marks) is built and
 tested in the bench; whether it is live depends on the owner having applied `sql/fase-2.sql` and set up the connector: [`TODO.md`](TODO.md).
 
 Static site, vanilla ES modules, no build, no dependencies to install: Cloudflare Pages publishes every commit of `main`.
@@ -26,7 +26,8 @@ The server side is a Supabase project (Postgres + Auth + Data API + Realtime) pl
 | `css/estil.css` | All styles. Colours are custom properties, with a dark set under `prefers-color-scheme` |
 | `sql/fase-1.sql` | The whole database of phase 1. Run once, in a new project, in the SQL Editor |
 | `sql/fase-2.sql` | What phase 2 adds: switch and log of the AI, the two functions it can call, visits of each person |
-| `supabase/functions/cunyat/index.ts` | Edge Function: an MCP server with two tools. Pasted by hand in the dashboard. Plain JavaScript in a `.ts` file |
+| `sql/fase-3.sql` | The AI is called Maryam: `pendents_ia()` again, with `@Maryam` instead of the first name it had |
+| `supabase/functions/maryam/index.ts` | Edge Function: an MCP server with two tools. Pasted by hand in the dashboard. Plain JavaScript in a `.ts` file |
 | `ia/encarrec.txt` | The prompt of the scheduled task, in Catalan. The task holds a copy: change both |
 | `correus/*.html` | Bodies of the two e-mails that Supabase Auth sends. They are pasted by hand in the dashboard |
 | `vendor/<name>-<version>/` | KaTeX, supabase-js (UMD) and fonts, self-hosted. The version is in the folder name because they are cached for a year |
@@ -50,8 +51,8 @@ Routes (hash): `#` list · `#p/ID` problem · `#edita/ID` · `#nou` · `#paperer
   WebSockets, they look for news every 30 seconds.
 - **Text.** Paragraphs, `- ` and `1. ` lists, `**bold**`, `*italic*`, `` `code` ``, links, `$…$` and `$$…$$` (also `\(…\)`, `\[…\]`).
   In formulas, a comma between two digits is decimal (`2,5`); with a space it is a list (`(2, 5)`). Extra macros: `\Q`, `\C`, `\mcd`, `\mcm`.
-- **The AI.** Every night at 04:17 a scheduled task of the owner's Claude account reads what is new and comments, or keeps silent. It signs as «Cunyat»
-  with the label «IA». `@Cunyat` in a comment asks for an answer. «Docents» has the off switch and the last things it did, with the reason.
+- **The AI.** Every night at 04:17 a scheduled task of the owner's Claude account reads what is new and comments, or keeps silent. It signs as «Maryam»
+  with the label «IA». `@Maryam` in a comment asks for an answer. «Docents» has the off switch and the last things it did, with the reason.
 - **New for me.** «Nou» (never opened) and «Novetats» (something moved since I last opened it) in the list, with a filter.
 - If phase 2 is not in the database, the site hides both things and works as before.
 - **Going back** from a problem returns to the same point of the list.
@@ -83,10 +84,10 @@ They live only in the dashboard. If something fails after months of working, com
 | Authentication → Emails → *Invite user* | `correus/invitacio.html`, subject «Ja pots entrar al fòrum de problemes» | Registering someone |
 | Authentication → Emails → *Reset password* | `correus/contrasenya.html`, subject «La teva contrasenya del fòrum de problemes» | «És el primer cop o he oblidat la contrasenya» |
 
-| Edge Functions → `cunyat` → *Verify JWT with legacy secret* | **off** | The function checks its own key. The editor deploys it on |
-| Edge Functions → Secrets → `CLAU_CUNYAT` | Random key, 32 characters or more | The same one is in the Claude connector. To change it, change both |
+| Edge Functions → `maryam` → *Verify JWT with legacy secret* | **off** | The function checks its own key. The editor deploys it on |
+| Edge Functions → Secrets → `CLAU_MARYAM` | Random key, 32 characters or more | The same one is in the Claude connector. To change it, change both |
 
-Outside Supabase, in the owner's Claude account: the custom connector «Cunyat» (`https://REF.supabase.co/functions/v1/cunyat`, API key as
+Outside Supabase, in the owner's Claude account: the custom connector «Maryam» (`https://REF.supabase.co/functions/v1/maryam`, API key as
 `Authorization: Bearer`) and the scheduled task that uses it.
 
 Register a teacher: Authentication → Users → *Add user* → *Send invitation*. (Or *Create new user* with *Auto confirm user?* ticked:

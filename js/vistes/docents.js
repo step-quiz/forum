@@ -42,7 +42,7 @@ async function seccioIa(ctx) {
   const zona = h('section', { class: 'ia-estat' });
   async function pinta() {
     const fets = await dades.darreresIa();
-    buida(zona, h('h2', {}, 'En Cunyat, la IA'),
+    buida(zona, h('h2', {}, 'La Maryam, la IA'),
       h('p', {}, estat.encesa ? 'Està engegada. ' : 'Està aturada: no llegeix res ni escriu. ',
         estat.darrera_passada ? `Ha mirat el fòrum per darrer cop ${quan(estat.darrera_passada)}.` : 'Encara no ha mirat mai el fòrum.'),
       h('p', {}, h('button', { type: 'button', class: 'secundari', onclick: async (e) => {

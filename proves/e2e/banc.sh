@@ -72,9 +72,9 @@ MODULS="$BANC/package.json" nohup node "$AQUI/porta.mjs" > porta.log 2>&1 & echo
 nohup gotrue/auth serve > gotrue.log 2>&1 & echo $! > gotrue.pid
 printf 'db-uri = "postgres://authenticator@localhost:%s/%s"\ndb-schemas = "public"\ndb-anon-role = "anon"\ndb-max-rows = 1000\njwt-secret = "%s"\nserver-port = 3000\nserver-host = "127.0.0.1"\n' $PGPORT $DB $SECRET > postgrest.conf
 nohup ./postgrest postgrest.conf > postgrest.log 2>&1 & echo $! > postgrest.pid
-export CLAU_CUNYAT=clau-de-prova-del-cunyat-0123456789abcdef
+export CLAU_MARYAM=clau-de-prova-de-la-maryam-0123456789abcdef
 SUPABASE_URL=http://localhost:8080 SUPABASE_SERVICE_ROLE_KEY=$(node -e 'const c=require("crypto"),b=(x)=>Buffer.from(x).toString("base64url"),s=b(`{"alg":"HS256","typ":"JWT"}`)+"."+b(`{"role":"service_role","exp":4000000000}`);console.log(s+"."+c.createHmac("sha256",process.env.SECRET).update(s).digest("base64url"))') \
-  nohup ./deno run --no-lock --allow-net --allow-env "$ARREL/supabase/functions/cunyat/index.ts" > deno.log 2>&1 & echo $! > deno.pid
+  nohup ./deno run --no-lock --allow-net --allow-env "$ARREL/supabase/functions/maryam/index.ts" > deno.log 2>&1 & echo $! > deno.pid
 for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8000/ && break; sleep .25; done
 espera http://localhost:8080/ && espera http://127.0.0.1:9999/health && espera http://127.0.0.1:3000/
 [ "${1:-}" = engega ] && { echo "El fòrum és a http://localhost:8080 (base de dades buida)."; exit 0; }

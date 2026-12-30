@@ -1,8 +1,8 @@
 // @ts-nocheck
 // La porta per on Claude entra al fòrum: un servidor MCP amb dues eines i prou. No sap fer res més.
-// Es desa a Supabase, a «Edge Functions», amb el nom «cunyat» i «Verify JWT with legacy secret» desactivat: la clau la comprova ell.
-// La clau és al secret CLAU_CUNYAT (com a mínim 32 caràcters) i a la configuració del connector de Claude. Aquí no hi va mai.
-// Tot el que importa (què es llegeix, els noms amagats, on es pot escriure) ho decideix la base de dades: sql/fase-2.sql.
+// Es desa a Supabase, a «Edge Functions», amb el nom «maryam» i «Verify JWT with legacy secret» desactivat: la clau la comprova ell.
+// La clau és al secret CLAU_MARYAM (com a mínim 32 caràcters) i a la configuració del connector de Claude. Aquí no hi va mai.
+// Tot el que importa (què es llegeix, els noms amagats, on es pot escriure) ho decideix la base de dades: sql/fase-2.sql i fase-3.sql.
 
 const ENV = (n) => Deno.env.get(n) || '';
 const PROJECTE = ENV('SUPABASE_URL');
@@ -56,8 +56,8 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const diu = (cos, status = 200) => new Response(cos === null ? null : JSON.stringify(cos), { status, headers: { 'content-type': 'application/json' } });
 
 async function aten(req) {
-  const clau = ENV('CLAU_CUNYAT');
-  if (clau.length < 32) return diu({ error: 'Falta el secret CLAU_CUNYAT, o és massa curt' }, 503);
+  const clau = ENV('CLAU_MARYAM');
+  if (clau.length < 32) return diu({ error: 'Falta el secret CLAU_MARYAM, o és massa curt' }, 503);
   const donada = req.headers.get('x-api-key') || (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!(await mateixa(donada.trim(), clau.trim()))) return diu({ error: 'Clau incorrecta' }, 401);
   if (req.method !== 'POST') return diu({ error: 'Aquí només s\'accepta POST' }, 405);
@@ -69,7 +69,7 @@ async function aten(req) {
   const be = (result) => diu({ jsonrpc: '2.0', id: m.id, result }), malament = (code, message) => diu({ jsonrpc: '2.0', id: m.id, error: { code, message } });
 
   if (m.method === 'initialize') return be({ protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[1],
-    capabilities: { tools: {} }, serverInfo: { name: 'cunyat', title: 'Fòrum de problemes', version: '1.0.0' } });
+    capabilities: { tools: {} }, serverInfo: { name: 'maryam', title: 'Fòrum de problemes', version: '1.0.0' } });
   if (m.method === 'ping') return be({});
   if (m.method === 'tools/list') return be({ tools: EINES });
   if (m.method !== 'tools/call') return malament(-32601, 'Això no ho sé fer');
