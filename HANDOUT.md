@@ -67,6 +67,8 @@ The statement font is Computer Modern (CMU Serif, subset to Latin). It is thinne
 **Look.** Chosen by the owner with a configurator on 30 December 2026: cards on grey, light top bar, course and topic as coloured labels, LaTeX letter
 for titles and statements. Fields are white outside the cards and tinted inside. `.tast` (list) shows the first paragraph cut at two lines.
 
+Letter sizes were also chosen by him, one by one, the same day; dates (`.quan`) and help texts are 13 px on purpose.
+
 **Images.** `text.js` knows nothing about servers: `app.js` gives it `dades.imatge` through `usaImatges()`. That function returns a `blob:` address, or a
 promise the first time; the previews repaint at every key, and a promise each time would make the picture blink. Traps:
 

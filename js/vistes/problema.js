@@ -34,7 +34,7 @@ export async function problema(arrel, id, ctx) {
     posaText(enunciat, p.enunciat);
     plecs.replaceChildren(); mostres.replaceChildren(); plec('Resposta', 'resposta', p.resposta); plec('Resolució', 'resolucio', p.resolucio);
     buida(etiquetes, p.curs && h('span', { class: 'etiqueta curs' }, p.curs), p.tema && h('span', { class: 'etiqueta tema' }, p.tema),
-      h('span', { class: 'text' }, ctx.nom(p.autor_id), ', ', h('span', { title: sencera(p.creat) }, quan(p.creat)), p.editat && h('span', { title: sencera(p.editat) }, `, editat ${quan(p.editat)}`)));
+      h('span', { class: 'text' }, ctx.nom(p.autor_id), ', ', h('span', { class: 'quan', title: sencera(p.creat) }, quan(p.creat)), p.editat && h('span', { class: 'quan', title: sencera(p.editat) }, `, editat ${quan(p.editat)}`)));
     const meu = p.autor_id === ctx.jo.id || admin;
     buida(peu, meu && !p.tret && [h('a', { class: 'boto secundari', href: '#edita/' + id }, 'Edita'), h('button', { type: 'button', class: 'enllac', onclick: () => paperera(true) }, 'Posa a la paperera')],
       meu && p.tret && h('button', { type: 'button', class: 'secundari', onclick: () => paperera(false) }, 'Recupera de la paperera'));
@@ -61,7 +61,7 @@ export async function problema(arrel, id, ctx) {
       meu && h('button', { type: 'button', class: 'enllac', 'aria-label': 'Edita el teu comentari', onclick: () => edita(m, li) }, 'Edita'),
       (meu || admin) && h('button', { type: 'button', class: 'enllac', 'aria-label': `Treu el comentari de ${nomDe(m)}`, onclick: () => treu(m) }, 'Treu'));
     buida(li, h('p', { class: 'qui' }, h('strong', {}, nomDe(m)), m.es_ia && h('span', { class: 'ia' }, 'IA'), nouPerAMi(m) && h('span', { class: 'nou-c' }, 'Nou'),
-      h('time', { datetime: m.creat, title: sencera(m.creat) }, quan(m.creat)), m.editat && h('span', { title: sencera(m.editat) }, 'editat'), accions), cos);
+      h('time', { class: 'quan', datetime: m.creat, title: sencera(m.creat) }, quan(m.creat)), m.editat && h('span', { class: 'quan', title: sencera(m.editat) }, 'editat'), accions), cos);
     return li;
   }
   const nomDe = (m) => (m.es_ia ? 'Maryam' : ctx.nom(m.autor_id));

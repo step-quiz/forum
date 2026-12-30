@@ -40,7 +40,7 @@ export async function llista(arrel, ctx, paperera) {
         p.curs && h('span', { class: 'etiqueta curs' }, p.curs), p.tema && h('span', { class: 'etiqueta tema' }, p.tema),
         text !== p.enunciat && h('span', {}, 'Amb imatge'),
         h('span', {}, ctx.nom(p.autor_id)),
-        h('span', { title: sencera(p.tocat) }, `${mogut ? 'darrer moviment' : 'publicat'} ${quan(p.tocat)}`),
+        h('span', { class: 'quan', title: sencera(p.tocat) }, `${mogut ? 'darrer moviment' : 'publicat'} ${quan(p.tocat)}`),
         h('span', { class: p.comentaris ? 'n' : '' }, p.comentaris === 1 ? '1 comentari' : p.comentaris ? `${p.comentaris} comentaris` : 'Sense comentaris')),
       paperera && meu && h('p', {}, h('button', { type: 'button', class: 'secundari', onclick: async (e) => {
         e.target.disabled = true;

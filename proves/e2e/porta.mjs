@@ -25,7 +25,7 @@ const passa = (req, res, port, ruta) => {
   const cap = { ...req.headers, host: 'localhost:8080' };
   if (!cap.authorization || cap.authorization === 'Bearer ' + CLAU) cap.authorization = 'Bearer ' + ANON;      // com fa Supabase amb la clau pública
   delete cap.apikey;
-  const p = http.request({ port, host: '127.0.0.1', path: ruta, method: req.method, headers: cap }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+  const p = http.request({ agent: false, port, host: '127.0.0.1', path: ruta, method: req.method, headers: cap }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
   p.on('error', (e) => { res.writeHead(502); res.end(String(e)); }); req.pipe(p);
 };
 const srv = http.createServer((req, res) => {
@@ -33,7 +33,7 @@ const srv = http.createServer((req, res) => {
   if (u.pathname.startsWith('/auth/v1/')) return passa(req, res, 9999, req.url.slice(8));
   if (u.pathname.startsWith('/rest/v1/')) return passa(req, res, 3000, req.url.slice(8));
   if (u.pathname.startsWith('/storage/v1/')) return passa(req, res, 5100, req.url.slice(11));
-  if (u.pathname === '/functions/v1/maryam') { const p = http.request({ port: 8000, host: '127.0.0.1', path: '/maryam', method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }); p.on('error', () => { res.writeHead(502); res.end(); }); req.pipe(p); return; }
+  if (u.pathname === '/functions/v1/maryam') { const p = http.request({ agent: false, port: 8000, host: '127.0.0.1', path: '/maryam', method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }); p.on('error', () => { res.writeHead(502); res.end(); }); req.pipe(p); return; }
   if (u.pathname === '/__correus') { res.end(JSON.stringify(correus)); return; }
   if (u.pathname === '/__qui') { qui = Object.fromEntries(u.searchParams); res.end('fet'); return; }
   if (u.pathname === '/__talla') { for (const ws of wss.clients) ws.terminate(); res.end('fet'); return; }                      // com si caigués la connexió
