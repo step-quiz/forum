@@ -56,11 +56,11 @@ export async function problema(arrel, id, ctx) {
   function fila(m) {
     const li = h('li', { id: 'c' + m.id, class: m.es_ia && !m.tret ? 'd-ia' : null }), cos = h('div', { class: 'cos' });
     const meu = m.autor_id === ctx.jo.id;
-    if (m.tret) { buida(li, h('p', { class: 'tret' }, 'Comentari tret')); return li; }
+    if (m.tret) { buida(li, h('p', { class: 'tret' }, 'Comentari eliminat')); return li; }
     posaText(cos, m.text);
     const accions = h('span', { class: 'accions' },
       meu && h('button', { type: 'button', class: 'enllac', 'aria-label': 'Edita el teu comentari', onclick: () => edita(m, li) }, 'Edita'),
-      (meu || admin) && h('button', { type: 'button', class: 'enllac', 'aria-label': `Treu el comentari de ${nomDe(m)}`, onclick: () => treu(m) }, 'Treu'));
+      (meu || admin) && h('button', { type: 'button', class: 'enllac', 'aria-label': `Elimina el comentari de ${nomDe(m)}`, onclick: () => treu(m) }, 'Elimina'));
     buida(li, h('p', { class: 'qui' }, h('strong', {}, nomDe(m)), m.es_ia && h('span', { class: 'ia' }, 'IA'), nouPerAMi(m) && h('span', { class: 'nou-c' }, 'Nou'),
       h('time', { class: 'quan', datetime: m.creat, title: sencera(m.creat) }, quan(m.creat)), m.editat && h('span', { class: 'quan', title: sencera(m.editat) }, 'editat'), accions), cos);
     return li;
@@ -96,7 +96,7 @@ export async function problema(arrel, id, ctx) {
   async function treu(m) {
     try {
       await dades.treuComentari(m.id); await posaAlDia();
-      ctx.avisa('Comentari tret.', { accio: 'Desfés', fes: async () => { try { await dades.recuperaComentari(m.id); await posaAlDia(); } catch (e) { ctx.avisa(e.message, { mal: true }); } } });
+      ctx.avisa('Comentari eliminat.', { accio: 'Desfés', fes: async () => { try { await dades.recuperaComentari(m.id); await posaAlDia(); } catch (e) { ctx.avisa(e.message, { mal: true }); } } });
     } catch (e) { ctx.avisa(e.message, { mal: true }); }
   }
   function tecles(area, f, cancella) {

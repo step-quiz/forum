@@ -76,7 +76,7 @@ export async function llista(arrel, ctx, paperera) {
     buida(mes, surten.length > quants && h('button', { type: 'button', class: 'secundari', onclick: () => { quants += TANDA; pinta(); } }, `Mostra'n més (${surten.length - quants})`));
     if (!surten.length) {
       files.append(h('li', { class: 'buit' }, paperera ? h('p', {}, 'La paperera és buida.')
-        : tots.length ? [h('p', {}, filtres.nous && !nous ? 'Ja ho tens tot vist.' : 'Cap problema no coincideix amb la cerca.'), h('p', {}, h('button', { type: 'button', class: 'secundari', onclick: () => { Object.assign(filtres, { text: '', curs: '', tema: '', nous: false }); text.value = ''; nomesNous.checked = false; posaOpcions(); pinta(); text.focus(); } }, 'Treu els filtres'))]
+        : tots.length ? [h('p', {}, filtres.nous && !nous ? 'Ja ho tens tot vist.' : 'Cap problema no coincideix amb la cerca.'), h('p', {}, h('button', { type: 'button', class: 'secundari', onclick: () => { Object.assign(filtres, { text: '', curs: '', tema: '', nous: false }); text.value = ''; nomesNous.checked = false; posaOpcions(); pinta(); text.focus(); } }, 'Elimina els filtres'))]
         : [h('p', {}, 'Encara no hi ha cap problema.'), h('p', {}, h('a', { class: 'boto principal', href: '#nou' }, 'Escriu el primer'))]));
     }
   }

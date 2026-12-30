@@ -23,6 +23,7 @@ The server side is a Supabase project (Postgres + Auth + Data API + Realtime + S
 | `js/temes.js` | Vocabulary of topics (six curriculum «sentits» + 47 topics with synonyms), fuzzy search, courses and stages. Pure functions. Add a topic = add a line |
 | `js/etiquetes.js` | The two tag fields of the editor: `campCursos()` (toggles) and `campTemes()` (combobox) |
 | `js/imatges.js` | `ambImatges(area, ctx)`: button, paste and drop on a textarea; redraws the picture smaller before uploading it |
+| `js/lletra.js` | Letter size of each person (`--pas` on `<html>`, kept in `localStorage`) |
 | `js/temps.js`, `js/esborranys.js` | Relative dates; drafts in `localStorage` |
 | `js/vistes/*.js` | One module per screen. Each exports a function `(arrel, …, ctx)` that paints and may return a clean-up function |
 | `js/package.json` | Only `"type": "module"`, so that Node checks the syntax of the modules. Nothing to install |
@@ -53,7 +54,7 @@ Routes (hash): `#` list · `#p/ID` problem · `#edita/ID` · `#nou` · `#paperer
   reads and comments. Answer and solution appear when each person ticks «Mostra la resposta» / «Mostra la resolució». Two people editing at once: the second save is refused and keeps its
   text (`versio`). Nothing is deleted: the bin (`tret`) can be undone by the author or an administrator.
 - **Comments.** The author edits and removes their own; administrators remove any. A removed comment leaves an empty row
-  («Comentari tret») and can be restored by whoever removed it.
+  («Comentari eliminat») and can be restored by whoever removed it.
 - **Images**, in statements, solutions and comments: button, paste or drop. The text keeps `[imatge:ID]`, or `[imatge:ID petita]` / `[imatge:ID gran]`;
   several on one line go side by side. A click opens it whole. Only signed-in members can see them.
 - **Next and previous** follow the list as it was left, with its search and filters.
@@ -67,6 +68,7 @@ Routes (hash): `#` list · `#p/ID` problem · `#edita/ID` · `#nou` · `#paperer
   comment written by others since the last visit.
 - If phase 2 is not in the database, the site hides both things and works as before.
 - **Going back** from a problem returns to the same point of the list.
+- **Letter size.** «El teu compte» → one step smaller, normal or one step bigger, per person and browser. A step is 1 px for sizes under 17 px and 2 px from 17 up.
 - **Drafts.** Whatever is being written survives closing the tab. Signing out erases it, because staff-room computers are shared.
 
 ## Database

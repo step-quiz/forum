@@ -29,7 +29,7 @@ export function campTemes(valor) {
   const diu = (t) => { ajuda.textContent = t || 'Escriu-ne el començament i tria. Amb un o dos n\'hi ha prou.'; };
 
   function pintaFitxes() {
-    buida(fitxes, triats.map((t) => h('span', { class: 'etiqueta tema' }, t, h('button', { type: 'button', 'aria-label': `Treu ${t}`, onclick: () => { treu(t); entrada.focus(); } }, '×'))));
+    buida(fitxes, triats.map((t) => h('span', { class: 'etiqueta tema' }, t, h('button', { type: 'button', 'aria-label': `Elimina ${t}`, onclick: () => { treu(t); entrada.focus(); } }, '×'))));
     entrada.hidden = triats.length >= MAXIM;
   }
   const treu = (t) => { triats = triats.filter((x) => x !== t); pintaFitxes(); diu(); avisa(grup); };

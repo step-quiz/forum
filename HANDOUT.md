@@ -68,6 +68,8 @@ The statement font is Computer Modern (CMU Serif, subset to Latin). It is thinne
 for titles and statements. Fields are white outside the cards and tinted inside. `.tast` (list) shows the first paragraph cut at two lines.
 
 Letter sizes were also chosen by him, one by one, the same day; dates (`.quan`) and help texts are 13 px on purpose.
+Every `font-size` is `calc(Npx + var(--petit))` if N < 17 or `calc(Npx + var(--gran))` from 17 up: a new rule in plain px would not follow the size each person chooses.
+The word «Treu» was replaced by «Elimina» at his request, although it can be undone; the SQL names (`treu_missatge`, `tret`) stay.
 
 **Tags.** `curs` and `tema` are still text columns, comma-separated (`2n ESO, 3r ESO`), so everything that reads them (triggers, `pendents_ia()`, old rows) did not change.
 Hence no commas inside a topic. The owner's worry is granularity («400 different tags»): the list is closed on purpose and creating comes last. `cerca()` ranks: name, synonyms,

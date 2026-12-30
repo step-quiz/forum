@@ -4,6 +4,7 @@ import * as dades from './dades.js';
 import { VERSIO } from './versio.js';
 import { esborraTots } from './esborranys.js';
 import { usaImatges } from './text.js';
+import { pasDe, posaPas } from './lletra.js';
 import { entrada, contrasenyaNova } from './vistes/entrada.js';
 import { llista } from './vistes/llista.js';
 import { problema } from './vistes/problema.js';
@@ -84,7 +85,7 @@ async function mostra() {
 // ---------- Sessió ----------
 async function carregaPersones() {
   ctx.persones = new Map((await dades.persones()).map((p) => [p.id, p]));
-  ctx.jo = ctx.persones.get(sessio.user.id) || null;
+  ctx.jo = ctx.persones.get(sessio.user.id) || null; posaPas(pasDe(sessio.user.id));
   pintaBarra();
 }
 
@@ -108,7 +109,7 @@ async function obre(avis) {
 async function surt() {
   sortint = true;
   try { await dades.surt(); } finally { sortint = false; }
-  esborraTots(); sessio = null; history.replaceState(null, '', dades.adreca()); obre();
+  esborraTots(); posaPas(0); sessio = null; history.replaceState(null, '', dades.adreca()); obre();
 }
 
 // Si a Supabase no s'han tancat les altes, qualsevol es pot registrar i llegir-ho tot: cal que qui administra ho vegi
