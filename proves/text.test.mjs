@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analitza, teFormat, senseFormules, perKatex } from '../js/text.js';
 import { quan } from '../js/temps.js';
+import { SENTITS, TEMES, CURSOS, cerca, igual, separa, ajunta, sentitsDe, triaCurs, vaBe } from '../js/temes.js';
 
 // Una escriptura curta del resultat: «[f x]» fórmula, «[F x]» centrada, «[b x]» negreta, «[i x]» cursiva, «[c x]» codi, «[u x]» enllaç
 const curt = (ns) => ns.map((n) => n.t === 'text' ? n.v : n.t === 'formula' ? `${n.abans || ''}[${n.gran ? 'F' : 'f'} ${n.v}]${n.despres || ''}`
@@ -75,4 +76,24 @@ test('les dates es diuen com les diria una persona', () => {
   assert.equal(a(2026, 11, 30, 17, 59, 30), 'ara mateix'); assert.equal(a(2026, 11, 30, 17, 59), 'fa 1 minut'); assert.equal(a(2026, 11, 30, 17, 1), 'fa 59 minuts');
   assert.match(a(2026, 11, 30, 9, 5), /^avui a les 9:05$/); assert.match(a(2026, 11, 29, 13, 5), /^ahir a les 13:05$/); assert.match(a(2026, 11, 30, 1, 5), /^avui a la 1:05$/);
   assert.match(a(2026, 11, 1, 9, 5), /^1 de des/); assert.match(a(2025, 5, 1, 9, 5), /2025$/);
+});
+
+test('el cercador de temes entén començaments, sinònims i errades', () => {
+  const primer = { Pit: 'Teorema de Pitàgores', 't-pitàgores': 'Teorema de Pitàgores', Pitagoras: 'Teorema de Pitàgores', 'teorema pitagores': 'Teorema de Pitàgores', ptiagores: 'Teorema de Pitàgores', hipotenusa: 'Teorema de Pitàgores',
+    trigo: 'Trigonometria', cosinus: 'Trigonometria', mcm: 'Divisibilitat', 'nombres primers': 'Divisibilitat', equacio: 'Equacions', sistema: "Sistemes d'equacions", 'equacions de segon grau': 'Equacions', geometria: 'Sentit espacial', con: 'Cossos i volums',
+    area: 'Perímetres i àrees', daus: 'Probabilitat', bayes: 'Probabilitat condicionada', 'sentit num': 'Sentit numèric', algebraic: 'Sentit algebraic', Fibonacci: 'Successions i patrons', 'regla de tres': 'Proporcionalitat', ellipse: 'Llocs geomètrics i còniques', 'el·lipse': 'Llocs geomètrics i còniques', derivada: 'Derivades', integrar: 'Integrals' };
+  for (const [q, t] of Object.entries(primer)) assert.equal(cerca(q)[0], t, `${q} → ${cerca(q)}`);
+  assert.ok(cerca('geometria').includes('Sentit espacial')); assert.ok(cerca('àlgebra').includes('Sentit algebraic'));
+  assert.deepEqual(cerca('xyzw'), []); assert.deepEqual(cerca('  '), []); assert.deepEqual(cerca('cangur', ['Problemes Cangur']), ['Problemes Cangur']);
+  assert.equal(igual('EQUACIONS'), 'Equacions'); assert.equal(igual('pit'), undefined);
+});
+test('la llista de temes és curta i ben feta', () => {
+  assert.equal(SENTITS.length, 6); assert.ok(TEMES.length <= 50); assert.equal(new Set(TEMES.map((t) => t[0])).size, TEMES.length);
+  for (const [nom, sentits] of TEMES) { assert.ok(nom.length <= 40 && !nom.includes(','), nom); assert.ok(sentits.length && sentits.every((s) => SENTITS.includes(s)), nom); assert.equal(cerca(nom)[0], nom); assert.deepEqual(separa(ajunta([nom, 'x'])), [nom, 'x']); }
+  assert.deepEqual(sentitsDe('Teorema de Pitàgores'), ['Sentit de la mesura', 'Sentit espacial']); assert.deepEqual(sentitsDe('inventat'), []);
+});
+test('cursos i etapes', () => {
+  assert.deepEqual(triaCurs(['3r ESO'], '2n ESO', true), ['2n ESO', '3r ESO']); assert.deepEqual(triaCurs(['2n ESO', '3r ESO', '1r Batx'], 'ESO', true), ['ESO', '1r Batx']);
+  assert.deepEqual(triaCurs(['ESO', 'Batxillerat'], '4t ESO', true), ['4t ESO', 'Batxillerat']); assert.deepEqual(triaCurs(['ESO'], 'ESO', false), []); assert.equal(CURSOS.length, 8);
+  assert.ok(vaBe(['ESO'], '2n ESO')); assert.ok(vaBe(['2n ESO'], 'ESO')); assert.ok(!vaBe(['ESO'], '1r Batx')); assert.ok(!vaBe([], 'ESO')); assert.ok(!vaBe(['2n ESO'], '3r ESO'));
 });

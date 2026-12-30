@@ -4,8 +4,8 @@ import { posaText, posaTitol, senseFormules } from '../text.js';
 import { quan, sencera } from '../temps.js';
 import * as dades from '../dades.js';
 import { MARCA } from '../imatges.js';
+import { CURSOS, SENTITS, pla, separa, sentitsDe, vaBe } from '../temes.js';
 
-const pla = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const filtres = { text: '', curs: '', tema: '', nous: false };            // es conserven en anar i tornar d'un problema
 const TANDA = 25;
 export let ordre = [];                                                       // el que es veu a la llista, per anar d'un problema al següent
@@ -23,8 +23,12 @@ export async function llista(arrel, ctx, paperera) {
   const tema = h('select', { onchange: () => { filtres.tema = tema.value; quants = TANDA; pinta(); } });
   const opcions = (s, valors, primera, valor) => { buida(s, h('option', { value: '' }, primera), valors.map((v) => h('option', { value: v }, v))); s.value = valors.includes(valor) ? valor : ''; };
   function posaOpcions() {
-    opcions(curs, dades.CURSOS, 'Tots', filtres.curs);
-    opcions(tema, [...new Set(tots.map((p) => p.tema).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ca')), 'Tots', filtres.tema);
+    opcions(curs, CURSOS, 'Tots', filtres.curs);
+    // Els temes que té algun problema, sota el seu sentit. Triar un sentit agafa també tots els seus temes
+    const usats = [...new Set(tots.flatMap((p) => separa(p.tema)))].sort((a, b) => a.localeCompare(b, 'ca')), op = (v, t = v) => h('option', { value: v }, t);
+    const grup = (nom, ll, primer) => ll.length > 0 && h('optgroup', { label: nom }, primer, ll.filter((t) => t !== nom).map((t) => op(t)));
+    buida(tema, op('', 'Tots'), SENTITS.map((s) => grup(s, usats.filter((t) => sentitsDe(t)[0] === s || t === s), op(s, `Tot el ${s.toLowerCase()}`))), grup('Altres', usats.filter((t) => !sentitsDe(t).length)));
+    tema.value = filtres.tema; if (tema.selectedIndex < 0) tema.value = '';
     filtres.tema = tema.value;
   }
 
@@ -37,7 +41,7 @@ export async function llista(arrel, ctx, paperera) {
     return h('li', {},
       h('h2', {}, posaTitol(h('a', { href: '#p/' + p.id }), p.titol)), enunciat,
       h('p', { class: 'dades' }, novetat(p) && h('span', { class: 'nou' }, novetat(p)),
-        p.curs && h('span', { class: 'etiqueta curs' }, p.curs), p.tema && h('span', { class: 'etiqueta tema' }, p.tema),
+        separa(p.curs).map((c) => h('span', { class: 'etiqueta curs' }, c)), separa(p.tema).map((t) => h('span', { class: 'etiqueta tema' }, t)),
         text !== p.enunciat && h('span', {}, 'Amb imatge'),
         h('span', {}, ctx.nom(p.autor_id)),
         h('span', { class: 'quan', title: sencera(p.tocat) }, `${mogut ? 'darrer moviment' : 'publicat'} ${quan(p.tocat)}`),
@@ -62,7 +66,7 @@ export async function llista(arrel, ctx, paperera) {
     const nous = tots.filter(novetat).length;
     casella.lastChild.textContent = nous === 1 ? 'Només el que és nou per a mi (1)' : `Només el que és nou per a mi (${nous})`;
     casella.hidden = !nous && !filtres.nous;
-    const surten = tots.filter((p) => (!filtres.nous || novetat(p)) && (!filtres.curs || p.curs === filtres.curs) && (!filtres.tema || p.tema === filtres.tema)
+    const surten = tots.filter((p) => (!filtres.nous || novetat(p)) && (!filtres.curs || vaBe(separa(p.curs), filtres.curs)) && (!filtres.tema || separa(p.tema).some((t) => t === filtres.tema || sentitsDe(t).includes(filtres.tema)))
       && cerca.every((t) => pla(`${p.titol} ${p.tema} ${p.curs} ${p.enunciat} ${ctx.nom(p.autor_id)}`).includes(t)));
     ordre = surten.map((p) => p.id);
     const noves = surten.slice(0, quants).map(feta);

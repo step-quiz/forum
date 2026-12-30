@@ -2,6 +2,8 @@
 import { h, buida, camp, creix } from '../dom.js';
 import { posaText, posaTitol } from '../text.js';
 import * as dades from '../dades.js';
+import { campCursos, campTemes } from '../etiquetes.js';
+import { separa } from '../temes.js';
 import * as esborranys from '../esborranys.js';
 import { ambImatges, acabades } from '../imatges.js';
 
@@ -17,14 +19,12 @@ export async function editor(arrel, id, ctx) {
   const inicial = aprofita ? { ...p, ...vell } : p;
 
   const titol = h('input', { type: 'text', maxlength: '150', value: inicial.titol, required: true });
-  const curs = h('select', {}, h('option', { value: '' }, 'Sense curs'), dades.CURSOS.map((c) => h('option', { value: c }, c))); curs.value = inicial.curs;
-  const temes = h('datalist', { id: 'temes' });
-  const tema = h('input', { type: 'text', maxlength: '60', value: inicial.tema, list: 'temes' });
+  const curs = campCursos(inicial.curs), tema = campTemes(inicial.tema);
   const area = (valor, max, files) => { const a = h('textarea', { maxlength: String(max), rows: String(files), value: valor }); creix(a); return a; };
   const enunciat = area(inicial.enunciat, 8000, 6), resposta = area(inicial.resposta, 2000, 2), resolucio = area(inicial.resolucio, 8000, 4);
   const camps = { titol, curs, tema, enunciat, resposta, resolucio };
   const valors = () => Object.fromEntries(Object.entries(camps).map(([k, c]) => [k, c.value]));
-  dades.llistaProblemes().then((t) => buida(temes, [...new Set(t.map((x) => x.tema).filter(Boolean))].map((x) => h('option', { value: x })))).catch(() => {});
+  dades.llistaProblemes().then((t) => tema.coneix([...new Set(t.flatMap((x) => separa(x.tema)))])).catch(() => {});
 
   const vista = { titol: h('h2', {}), enunciat: h('div', { class: 'enunciat' }), resposta: h('div', { class: 'enunciat' }), resolucio: h('div', { class: 'enunciat' }) };
   const capR = h('h3', {}, 'Resposta'), capS = h('h3', {}, 'Resolució');
@@ -37,12 +37,11 @@ export async function editor(arrel, id, ctx) {
   let rellotge;
   const canvia = (e) => {
     clearTimeout(rellotge); rellotge = setTimeout(pinta, 120); esborranys.desa(nom, { ...valors(), versio: p.versio });
-    if (e.target === falta) { falta = null; buida(avis); }
+    if (falta && (e.target === falta || falta.contains(e.target))) { falta = null; buida(avis); }
   };
   for (const c of Object.values(camps)) c.addEventListener('input', canvia);
-  // Retorn, en un camp d'una sola línia, passa al següent: no publica res a mitges
+  // Retorn, al títol, passa al camp següent: no publica res a mitges
   titol.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); curs.focus(); } });
-  tema.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enunciat.focus(); } });
 
   // Descarta el que s'ha escrit, però es pot desfer
   function descarta(desti) {
@@ -60,6 +59,7 @@ export async function editor(arrel, id, ctx) {
     e.preventDefault(); if (desa.disabled) return;
     desa.disabled = true; await acabades(); desa.disabled = false;
     if (!titol.value.trim()) return reclama(titol, 'Posa-hi un títol.');
+    if (tema.aMitges()) return reclama(tema, 'Al camp «Temes» hi ha un text a mitges: tria una opció de la llista o esborra\'l.');
     if (!enunciat.value.trim()) return reclama(enunciat, 'Escriu l\'enunciat.');
     desa.disabled = true; buida(avis);
     try {
@@ -74,7 +74,7 @@ export async function editor(arrel, id, ctx) {
     desa.disabled = false;
   } },
     camp('Títol', titol),
-    h('div', { class: 'parella' }, camp('Curs', curs), camp('Tema', tema), temes),
+    curs, tema,
     camp('Enunciat', enunciat, ambImatges(enunciat, ctx), 'Les fórmules van entre dòlars: $x^2+1$, o entre dos dòlars si van centrades en una línia. Una línia en blanc separa paràgrafs.'),
     camp('Resposta', resposta, 'Queda plegada: cadascú l\'obre quan vol.'),
     camp('Resolució', resolucio, ambImatges(resolucio, ctx)),

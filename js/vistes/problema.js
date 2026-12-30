@@ -6,6 +6,7 @@ import * as dades from '../dades.js';
 import * as esborranys from '../esborranys.js';
 import { ambImatges, acabades } from '../imatges.js';
 import { ordre } from './llista.js';
+import { separa } from '../temes.js';
 
 export async function problema(arrel, id, ctx) {
   let [p, ll, ia, visites, tots] = await Promise.all([dades.problema(id), dades.comentaris(id), dades.estatIa(), dades.visites(), ordre.includes(id) ? null : dades.llistaProblemes()]);
@@ -33,7 +34,7 @@ export async function problema(arrel, id, ctx) {
     posaTitol(titol, p.titol); document.title = `${senseFormules(p.titol)} · Fòrum de problemes`;
     posaText(enunciat, p.enunciat);
     plecs.replaceChildren(); mostres.replaceChildren(); plec('Resposta', 'resposta', p.resposta); plec('Resolució', 'resolucio', p.resolucio);
-    buida(etiquetes, p.curs && h('span', { class: 'etiqueta curs' }, p.curs), p.tema && h('span', { class: 'etiqueta tema' }, p.tema),
+    buida(etiquetes, separa(p.curs).map((c) => h('span', { class: 'etiqueta curs' }, c)), separa(p.tema).map((t) => h('span', { class: 'etiqueta tema' }, t)),
       h('span', { class: 'text' }, ctx.nom(p.autor_id), ', ', h('span', { class: 'quan', title: sencera(p.creat) }, quan(p.creat)), p.editat && h('span', { class: 'quan', title: sencera(p.editat) }, `, editat ${quan(p.editat)}`)));
     const meu = p.autor_id === ctx.jo.id || admin;
     buida(peu, meu && !p.tret && [h('a', { class: 'boto secundari', href: '#edita/' + id }, 'Edita'), h('button', { type: 'button', class: 'enllac', onclick: () => paperera(true) }, 'Posa a la paperera')],

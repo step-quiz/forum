@@ -69,6 +69,11 @@ for titles and statements. Fields are white outside the cards and tinted inside.
 
 Letter sizes were also chosen by him, one by one, the same day; dates (`.quan`) and help texts are 13 px on purpose.
 
+**Tags.** `curs` and `tema` are still text columns, comma-separated (`2n ESO, 3r ESO`), so everything that reads them (triggers, `pendents_ia()`, old rows) did not change.
+Hence no commas inside a topic. The owner's worry is granularity («400 different tags»): the list is closed on purpose and creating comes last. `cerca()` ranks: name, synonyms,
+then typing errors (Damerau distance to a prefix, by length); a word that matches nothing discards the topic. Sentits of each topic follow decrees 175/2022 (ESO) and 171/2022
+(Batxillerat): derivatives and integrals belong to «mesura» there, and Pitàgores to «mesura» and «espacial». Without `fase-5.sql`, one course and one topic still work.
+
 **Images.** `text.js` knows nothing about servers: `app.js` gives it `dades.imatge` through `usaImatges()`. That function returns a `blob:` address, or a
 promise the first time; the previews repaint at every key, and a promise each time would make the picture blink. Traps:
 

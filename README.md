@@ -20,6 +20,8 @@ The server side is a Supabase project (Postgres + Auth + Data API + Realtime + S
 | `js/dades.js` | Every call to Supabase. Turns every error into a sentence to show (`explica`). Realtime (`escolta`) |
 | `js/text.js` | Text format: `analitza()` is a pure parser, `posaText()` / `posaTitol()` make DOM nodes |
 | `js/dom.js` | `h()` (element builder), `camp()` (label + control + help), `creix()` (growing textarea) |
+| `js/temes.js` | Vocabulary of topics (six curriculum «sentits» + 47 topics with synonyms), fuzzy search, courses and stages. Pure functions. Add a topic = add a line |
+| `js/etiquetes.js` | The two tag fields of the editor: `campCursos()` (toggles) and `campTemes()` (combobox) |
 | `js/imatges.js` | `ambImatges(area, ctx)`: button, paste and drop on a textarea; redraws the picture smaller before uploading it |
 | `js/temps.js`, `js/esborranys.js` | Relative dates; drafts in `localStorage` |
 | `js/vistes/*.js` | One module per screen. Each exports a function `(arrel, …, ctx)` that paints and may return a clean-up function |
@@ -29,6 +31,7 @@ The server side is a Supabase project (Postgres + Auth + Data API + Realtime + S
 | `sql/fase-2.sql` | What phase 2 adds: switch and log of the AI, the two functions it can call, visits of each person |
 | `sql/fase-3.sql` | The AI is called Maryam: `pendents_ia()` again, with `@Maryam` instead of the first name it had |
 | `sql/fase-4.sql` | Images: a private Storage bucket and its two policies |
+| `sql/fase-5.sql` | Several courses and topics per problem: new `check` on `curs` and `tema` |
 | `supabase/functions/maryam/index.ts` | Edge Function: an MCP server with two tools. Pasted by hand in the dashboard. Plain JavaScript in a `.ts` file |
 | `ia/encarrec.txt` | The prompt of the scheduled task, in Catalan. The task holds a copy: change both |
 | `correus/*.html` | Bodies of the two e-mails that Supabase Auth sends. They are pasted by hand in the dashboard |
@@ -44,7 +47,9 @@ Routes (hash): `#` list · `#p/ID` problem · `#edita/ID` · `#nou` · `#paperer
 - **Who gets in.** Only addresses registered beforehand by an administrator in the Supabase dashboard. Two doors to the same
   account: Google, or e-mail and password. The first person registered is `admin`, the rest `docent`. The Google button
   appears by itself when the provider is enabled in Supabase (read from `/auth/v1/settings`, public).
-- **Problems.** Title (formulas allowed), course, topic, statement, answer, solution. Author and administrators edit; everybody
+- **Courses and topics.** Several of each. «ESO» and «Batxillerat» are stages: choosing one clears its courses and the other way round; filtering by a course also
+  finds the problems of its stage. Topics are suggested from `js/temes.js`; a new one can be created, as the last option. Filtering by a «sentit» finds its topics.
+- **Problems.** Title (formulas allowed), courses, topics, statement, answer, solution. Author and administrators edit; everybody
   reads and comments. Answer and solution appear when each person ticks «Mostra la resposta» / «Mostra la resolució». Two people editing at once: the second save is refused and keeps its
   text (`versio`). Nothing is deleted: the bin (`tret`) can be undone by the author or an administrator.
 - **Comments.** The author edits and removes their own; administrators remove any. A removed comment leaves an empty row

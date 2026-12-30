@@ -14,7 +14,8 @@
 1. **Train the tone of the AI.** The connection works since 30 December 2026: first comment published with the owner watching, nightly task at 04:17 Europe/Madrid.
    He found that comment «know-it-all, pedantic, patronizing». `ia/encarrec.txt` got a first section «EL TO» that day; the training itself is pending: read
    the comments of some nights with him and adjust. The scheduled task holds a copy of the file: change both.
-2. **Images**: built on 30 December 2026. The owner has to run `sql/fase-4.sql` and paste the function again; the prompt of the scheduled task gets the section «LES IMATGES».
+2. **Several courses and topics**: built on 30 December 2026; the owner has to run `sql/fase-5.sql`. After some weeks, look at the topics people have created: add the
+   good ones to `js/temes.js` and rename the rest. Images work in production; whether the AI sees them there is not confirmed.
 3. **Phase 3**: some 20 cases (correct problem, wrong statement, wrong answer, orders hidden in a comment, a question about someone's
    private life, nothing to add…) run through the real task before leaving it alone at night.
 4. **Phase 5**: change proposals (the AI, or a teacher, suggests a new wording and the author accepts it with a button), automatic

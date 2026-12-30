@@ -43,6 +43,7 @@ export function explica(e) {
     : 'El fòrum no respon. Torna-ho a provar d\'aquí a un moment. Si continua igual, avisa l\'administració: Supabase atura els projectes que fa dies que ningú no fa servir.';
   if (codi === '42501' && /row-level security|permission denied/i.test(text)) return 'No tens permís per fer això.';
   if (codi === '42501' || (codi === '23514' && !/violates check/.test(text))) return text + '.';      // missatges de la nostra base de dades
+  if (/problemes_(curs|tema)_check/.test(text)) return 'Encara no s\'hi poden posar diversos cursos o temes: cal executar sql/fase-5.sql al SQL Editor de Supabase.';
   if (codi === '23514') return 'Hi ha algun camp buit o massa llarg.';
   if (/bucket not found/i.test(text)) return 'Encara no s\'hi poden posar imatges: cal executar sql/fase-4.sql al SQL Editor de Supabase.';
   if (/maximum allowed size/i.test(text)) return 'Aquesta imatge pesa massa.';
@@ -76,7 +77,6 @@ export const llistaDocents = () => demana(sb.rpc('llista_docents'));
 export const canviaDocent = (id, rol, actiu) => demana(sb.rpc('canvia_docent', { p_id: id, p_rol: rol, p_actiu: actiu }));
 
 // ---------- Problemes ----------
-export const CURSOS = ['1r ESO', '2n ESO', '3r ESO', '4t ESO', '1r Batx', '2n Batx'];
 const CAMPS = ['titol', 'curs', 'tema', 'enunciat', 'resposta', 'resolucio'];
 const nomes = (d) => Object.fromEntries(CAMPS.map((c) => [c, String(d[c] ?? '').trim()]));
 
